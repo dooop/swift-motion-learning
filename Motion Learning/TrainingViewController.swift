@@ -42,13 +42,13 @@ class TrainingViewController: UIViewController {
         self.recordMotionSequence(after: .now() + 3) { sequence in
             DispatchQueue.global().async {
                 let inputs = MotionDetector.shared.inputs(for: sequence)
-                let totalCalculatedError = MotionDetector.shared.train(inputs: inputs, for: type)
-                
+                let typeName = MotionDetector.shared.analyze(inputs: inputs)?.rawValue ?? "UNKNOWN"
+
                 DispatchQueue.main.async {
                     UIApplication.shared.endIgnoringInteractionEvents()
                     self.activityIndicator.stopAnimating()
-                    
-                    Log.shared.write(entry: "Train \(type.rawValue.uppercased())\nError: \(totalCalculatedError ?? 0)\nInputs: \(inputs)\n")
+
+                    Log.shared.write(entry: "Recorded \(typeName)\nInputs: \(inputs)")
                     completion()
                 }
             }

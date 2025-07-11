@@ -13,13 +13,6 @@
 		F927B4821D8F154300F4D297 /* Main.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = F927B4801D8F154300F4D297 /* Main.storyboard */; };
 		F927B4841D8F154300F4D297 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = F927B4831D8F154300F4D297 /* Assets.xcassets */; };
 		F927B4871D8F154300F4D297 /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = F927B4851D8F154300F4D297 /* LaunchScreen.storyboard */; };
-		F93494551D91E20800D4FDA5 /* FFNN+Storage.swift in Sources */ = {isa = PBXBuildFile; fileRef = F934944C1D91E20800D4FDA5 /* FFNN+Storage.swift */; };
-		F93494561D91E20800D4FDA5 /* FFNN.swift in Sources */ = {isa = PBXBuildFile; fileRef = F934944D1D91E20800D4FDA5 /* FFNN.swift */; };
-		F93494571D91E20800D4FDA5 /* Matrix.swift in Sources */ = {isa = PBXBuildFile; fileRef = F934944E1D91E20800D4FDA5 /* Matrix.swift */; };
-		F93494581D91E20800D4FDA5 /* Operations.swift in Sources */ = {isa = PBXBuildFile; fileRef = F934944F1D91E20800D4FDA5 /* Operations.swift */; };
-		F93494591D91E20800D4FDA5 /* Random.swift in Sources */ = {isa = PBXBuildFile; fileRef = F93494501D91E20800D4FDA5 /* Random.swift */; };
-		F934945B1D91E20800D4FDA5 /* Storage.swift in Sources */ = {isa = PBXBuildFile; fileRef = F93494521D91E20800D4FDA5 /* Storage.swift */; };
-		F934945C1D91E20800D4FDA5 /* Vector.swift in Sources */ = {isa = PBXBuildFile; fileRef = F93494531D91E20800D4FDA5 /* Vector.swift */; };
 		F93494601D92654A00D4FDA5 /* MotionDetector.swift in Sources */ = {isa = PBXBuildFile; fileRef = F934945F1D92654A00D4FDA5 /* MotionDetector.swift */; };
 		F96138721D9682F000CBDEB7 /* AnimationViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = F96138711D9682F000CBDEB7 /* AnimationViewController.swift */; };
 		F97F80D61D945CA100874718 /* MotionType.swift in Sources */ = {isa = PBXBuildFile; fileRef = F97F80D51D945CA100874718 /* MotionType.swift */; };
@@ -33,7 +26,11 @@
 		F9D73CE01D91C43600A26FF4 /* Log.swift in Sources */ = {isa = PBXBuildFile; fileRef = F9D73CDF1D91C43600A26FF4 /* Log.swift */; };
 		F9FFDF2E1D90747E00F63E96 /* LogViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = F9FFDF2D1D90747E00F63E96 /* LogViewController.swift */; };
 		F9FFDF301D9074A400F63E96 /* TrainingViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = F9FFDF2F1D9074A400F63E96 /* TrainingViewController.swift */; };
-		F9FFDF321D9074BF00F63E96 /* SessionViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = F9FFDF311D9074BF00F63E96 /* SessionViewController.swift */; };
+                F9FFDF321D9074BF00F63E96 /* SessionViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = F9FFDF311D9074BF00F63E96 /* SessionViewController.swift */; };
+                FBE000051E00000000000005 /* MotionLearningApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = FBE000011E00000000000001 /* MotionLearningApp.swift */; };
+                FBE000061E00000000000006 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FBE000021E00000000000002 /* ContentView.swift */; };
+                FBE000071E00000000000007 /* MotionRecord.swift in Sources */ = {isa = PBXBuildFile; fileRef = FBE000031E00000000000003 /* MotionRecord.swift */; };
+                FBE000081E00000000000008 /* MotionViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = FBE000041E00000000000004 /* MotionViewModel.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -45,13 +42,6 @@
 		F927B4831D8F154300F4D297 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		F927B4861D8F154300F4D297 /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; name = Base; path = Base.lproj/LaunchScreen.storyboard; sourceTree = "<group>"; };
 		F927B4881D8F154300F4D297 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
-		F934944C1D91E20800D4FDA5 /* FFNN+Storage.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = "FFNN+Storage.swift"; sourceTree = "<group>"; };
-		F934944D1D91E20800D4FDA5 /* FFNN.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = FFNN.swift; sourceTree = "<group>"; };
-		F934944E1D91E20800D4FDA5 /* Matrix.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = Matrix.swift; sourceTree = "<group>"; };
-		F934944F1D91E20800D4FDA5 /* Operations.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = Operations.swift; sourceTree = "<group>"; };
-		F93494501D91E20800D4FDA5 /* Random.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = Random.swift; sourceTree = "<group>"; };
-		F93494521D91E20800D4FDA5 /* Storage.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = Storage.swift; sourceTree = "<group>"; };
-		F93494531D91E20800D4FDA5 /* Vector.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = Vector.swift; sourceTree = "<group>"; };
 		F934945F1D92654A00D4FDA5 /* MotionDetector.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = MotionDetector.swift; sourceTree = "<group>"; };
 		F96138711D9682F000CBDEB7 /* AnimationViewController.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = AnimationViewController.swift; sourceTree = "<group>"; };
 		F97F80D51D945CA100874718 /* MotionType.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = MotionType.swift; sourceTree = "<group>"; };
@@ -65,7 +55,11 @@
 		F9D73CDF1D91C43600A26FF4 /* Log.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = Log.swift; sourceTree = "<group>"; };
 		F9FFDF2D1D90747E00F63E96 /* LogViewController.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = LogViewController.swift; sourceTree = "<group>"; };
 		F9FFDF2F1D9074A400F63E96 /* TrainingViewController.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = TrainingViewController.swift; sourceTree = "<group>"; };
-		F9FFDF311D9074BF00F63E96 /* SessionViewController.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = SessionViewController.swift; sourceTree = "<group>"; };
+                F9FFDF311D9074BF00F63E96 /* SessionViewController.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = SessionViewController.swift; sourceTree = "<group>"; };
+                FBE000011E00000000000001 /* MotionLearningApp.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = MotionLearningApp.swift; sourceTree = "<group>"; };
+                FBE000021E00000000000002 /* ContentView.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = Views/ContentView.swift; sourceTree = "<group>"; };
+                FBE000031E00000000000003 /* MotionRecord.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = Models/MotionRecord.swift; sourceTree = "<group>"; };
+                FBE000041E00000000000004 /* MotionViewModel.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = ViewModels/MotionViewModel.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -107,26 +101,16 @@
 				F927B47E1D8F154300F4D297 /* ModelController.swift */,
 				F927B4801D8F154300F4D297 /* Main.storyboard */,
 				F927B4831D8F154300F4D297 /* Assets.xcassets */,
-				F927B4851D8F154300F4D297 /* LaunchScreen.storyboard */,
-				F927B4881D8F154300F4D297 /* Info.plist */,
-			);
-			path = "Motion Learning";
-			sourceTree = "<group>";
-		};
-		F934944B1D91E20800D4FDA5 /* SwiftAI */ = {
-			isa = PBXGroup;
-			children = (
-				F934944C1D91E20800D4FDA5 /* FFNN+Storage.swift */,
-				F934944D1D91E20800D4FDA5 /* FFNN.swift */,
-				F934944E1D91E20800D4FDA5 /* Matrix.swift */,
-				F934944F1D91E20800D4FDA5 /* Operations.swift */,
-				F93494501D91E20800D4FDA5 /* Random.swift */,
-				F93494521D91E20800D4FDA5 /* Storage.swift */,
-				F93494531D91E20800D4FDA5 /* Vector.swift */,
-			);
-			path = SwiftAI;
-			sourceTree = "<group>";
-		};
+                               F927B4851D8F154300F4D297 /* LaunchScreen.storyboard */,
+                               F927B4881D8F154300F4D297 /* Info.plist */,
+                                FBE000011E00000000000001 /* MotionLearningApp.swift */,
+                                FBE000021E00000000000002 /* ContentView.swift */,
+                                FBE000031E00000000000003 /* MotionRecord.swift */,
+                                FBE000041E00000000000004 /* MotionViewModel.swift */,
+                       );
+                       path = "Motion Learning";
+                       sourceTree = "<group>";
+               };
 		F96138731D96A8C500CBDEB7 /* Resources */ = {
 			isa = PBXGroup;
 			children = (
@@ -141,7 +125,6 @@
 		F9D73CDB1D91B9D100A26FF4 /* Utilities */ = {
 			isa = PBXGroup;
 			children = (
-				F934944B1D91E20800D4FDA5 /* SwiftAI */,
 				F9D73CDC1D91B9DF00A26FF4 /* Extensions.swift */,
 				F97F80D91D94926D00874718 /* Calculator.swift */,
 			);
@@ -248,28 +231,25 @@
 			buildActionMask = 2147483647;
 			files = (
 				F9FFDF301D9074A400F63E96 /* TrainingViewController.swift in Sources */,
-				F93494551D91E20800D4FDA5 /* FFNN+Storage.swift in Sources */,
 				F97F80DA1D94926D00874718 /* Calculator.swift in Sources */,
 				F927B47B1D8F154300F4D297 /* RootViewController.swift in Sources */,
-				F93494581D91E20800D4FDA5 /* Operations.swift in Sources */,
-				F93494561D91E20800D4FDA5 /* FFNN.swift in Sources */,
 				F9FFDF2E1D90747E00F63E96 /* LogViewController.swift in Sources */,
 				F96138721D9682F000CBDEB7 /* AnimationViewController.swift in Sources */,
-				F934945C1D91E20800D4FDA5 /* Vector.swift in Sources */,
-				F93494591D91E20800D4FDA5 /* Random.swift in Sources */,
 				F927B47F1D8F154300F4D297 /* ModelController.swift in Sources */,
 				F9FFDF321D9074BF00F63E96 /* SessionViewController.swift in Sources */,
 				F927B4791D8F154300F4D297 /* AppDelegate.swift in Sources */,
 				F97F80D61D945CA100874718 /* MotionType.swift in Sources */,
 				F93494601D92654A00D4FDA5 /* MotionDetector.swift in Sources */,
-				F93494571D91E20800D4FDA5 /* Matrix.swift in Sources */,
 				F9D73CE01D91C43600A26FF4 /* Log.swift in Sources */,
-				F934945B1D91E20800D4FDA5 /* Storage.swift in Sources */,
-				F9D73CDD1D91B9DF00A26FF4 /* Extensions.swift in Sources */,
-				F9B184891D9325E200EF6FD0 /* MotionRecorder.swift in Sources */,
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-		};
+                               F9D73CDD1D91B9DF00A26FF4 /* Extensions.swift in Sources */,
+                               F9B184891D9325E200EF6FD0 /* MotionRecorder.swift in Sources */,
+                                FBE000051E00000000000005 /* MotionLearningApp.swift in Sources */,
+                                FBE000061E00000000000006 /* ContentView.swift in Sources */,
+                                FBE000071E00000000000007 /* MotionRecord.swift in Sources */,
+                                FBE000081E00000000000008 /* MotionViewModel.swift in Sources */,
+                       );
+                       runOnlyForDeploymentPostprocessing = 0;
+               };
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXVariantGroup section */
@@ -333,7 +313,7 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 10.0;
+                               IPHONEOS_DEPLOYMENT_TARGET = 18.0;
 				MTL_ENABLE_DEBUG_INFO = YES;
 				ONLY_ACTIVE_ARCH = YES;
 				SDKROOT = iphoneos;
@@ -378,7 +358,7 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 10.0;
+                               IPHONEOS_DEPLOYMENT_TARGET = 18.0;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				SDKROOT = iphoneos;
 				SWIFT_OPTIMIZATION_LEVEL = "-Owholemodule";

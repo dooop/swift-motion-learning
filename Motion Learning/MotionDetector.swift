@@ -8,48 +8,27 @@
 
 import Foundation
 import CoreMotion
+import CoreML
 
 class MotionDetector {
     
     static let shared = MotionDetector()
     
-    static let inputCount = 9
-    static let outputCount = MotionType.all.count
-    static let hidden = (inputCount * 2 / 3) + outputCount
+    private let classifier = MotionClassifier()
+    func analyze(inputs: [Double]) -> MotionType? {
+        return try? classifier.prediction(from: inputs)
+    }
     
-    private let neuralNetwork =
-        FFNN(inputs: inputCount, hidden: hidden, outputs: outputCount, learningRate: 0.7, momentum: 0.4, weights: nil, activationFunction: .Sigmoid, errorFunction: .CrossEntropy(average: false))
+    func detect(inputs: [Double]) -> MotionType? {
+        analyze(inputs: inputs)
+    }
     
-    func resetWeights() -> [Float] {
-        try? neuralNetwork.resetWithWeights(weights: MotionType.weights)
+    func inputs(for sequence: [CMDeviceMotion]) -> [Double] {
+        var inputs = [Double]()
         
-        return neuralNetwork.getWeights()
-    }
-    
-    func analyze(inputs: [Float]) -> [Float]? {
-        return try? neuralNetwork.update(inputs: inputs)
-    }
-    
-    func train(inputs: [Float], for type: MotionType) -> Float? {
-        _ = try? neuralNetwork.update(inputs: inputs)
-        
-        return try? neuralNetwork.backpropagate(answer: type.answer)
-    }
-    
-    func detect(inputs: [Float]) -> MotionType? {
-        guard let output = try? neuralNetwork.update(inputs: inputs) else {
-            return nil
-        }
-
-        return MotionType.by(output: output)
-    }
-    
-    func inputs(for sequence: [CMDeviceMotion]) -> [Float] {
-        var inputs = [Float]()
-        
-        let accelerationX  = sequence.flatMap({ Float($0.userAcceleration.x) })
-        let accelerationY  = sequence.flatMap({ Float($0.userAcceleration.y) })
-        let accelerationZ  = sequence.flatMap({ Float($0.userAcceleration.z) })
+        let accelerationX  = sequence.map { $0.userAcceleration.x }
+        let accelerationY  = sequence.map { $0.userAcceleration.y }
+        let accelerationZ  = sequence.map { $0.userAcceleration.z }
         
         inputs.append(Calculator.average(of: accelerationX))
         inputs.append(Calculator.average(of: accelerationY))

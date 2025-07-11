@@ -15,10 +15,8 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
 
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplicationLaunchOptionsKey: Any]?) -> Bool {
 
-        let weights = MotionDetector.shared.resetWeights()
-        
         Log.shared.clear()
-        Log.shared.write(entry: "Weights: \(weights)\n")
+        Log.shared.write(entry: "App Launched")
         
         return true
     }

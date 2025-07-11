@@ -55,14 +55,13 @@ class SessionViewController: UIViewController {
     func analyze(sequence: [CMDeviceMotion]) {
         DispatchQueue.global().async {
             let inputs = MotionDetector.shared.inputs(for: sequence)
-            let output: [Float] = MotionDetector.shared.analyze(inputs: inputs) ?? []
-            let type = MotionType.by(output: output)
+            let type = MotionDetector.shared.analyze(inputs: inputs)
             let typeName = type?.rawValue.uppercased() ?? "NOTHING"
             
             DispatchQueue.main.async {
                 self.detectedMotion = type
-                
-                Log.shared.write(entry: "Detected \(typeName)\nAnswer: \(type?.answer ?? [])\nOutput: \(output)\n")
+
+                Log.shared.write(entry: "Detected \(typeName)\nAnswer: \(type?.answer ?? [])")
             }
         }
     }
