@@ -5,6 +5,7 @@
 //  Created by Dominic Opitz on 31.03.23.
 //
 
+import MotionRecorder
 import SwiftUI
 
 struct MotionView: View {
@@ -43,7 +44,10 @@ struct MotionView: View {
           Picker("Prediction", selection: $mode) {
             Text("Skating").tag(Prediction.Mode.skate)
             Text("Pushes").tag(Prediction.Mode.push)
-          }.pickerStyle(.segmented)
+          }
+          #if os(iOS)
+            .pickerStyle(.segmented)
+          #endif
         }
         let firstLabel = motion.data.first?.label
         let allFirstLabel = motion.data.allSatisfy({ $0.label == firstLabel })
@@ -138,10 +142,12 @@ struct MotionView: View {
         }
       }
     }
-    .sheet(isPresented: $sharing) {
-      let urls = viewModel.shareMotion(motion)
-      ShareView(activityItems: urls, title: "Share motion")
-    }
+    #if os(iOS)
+      .sheet(isPresented: $sharing) {
+        let urls = viewModel.shareMotion(motion)
+        ShareView(activityItems: urls, title: "Share motion")
+      }
+    #endif
     .alert(isPresented: $deleting) {
       Alert(
         title: Text("Delete Recording"),
@@ -166,10 +172,8 @@ struct MotionView: View {
   }
 }
 
-struct MotionView_Previews: PreviewProvider {
-  static var previews: some View {
-    let motion = Motion(id: UUID(), timestamp: Date())
-    let viewModel = MotionViewModel()
-    MotionView(motion: motion, viewModel: viewModel)
-  }
+#Preview {
+  let motion = Motion(id: UUID(), timestamp: Date())
+  let viewModel = MotionViewModel()
+  MotionView(motion: motion, viewModel: viewModel)
 }

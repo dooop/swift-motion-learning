@@ -1,27 +1,62 @@
 # swift-motion-learning
 
-MotionLearning is a Swift Package that records device motion data, predicts skating-related labels with a Core ML model, stores sessions in Core Data, and provides SwiftUI views to review, relabel, and export captured sessions.
+`swift-motion-learning` is a Swift Package for skating motion capture and analysis. It provides:
 
-## Features
-
-- Real-time recording with `CMMotionManager` (50 Hz, 1-second windows)
-- On-device inference via `SkateClassifier.mlmodel`
-- Session persistence with Core Data
-- Session history and detail views with Charts
-- Manual relabeling workflow for windows and push markers
-- CSV export for each `MotionData` window
-- Optional watch communication via `WatchConnectivity`
+- `MotionRecorder`: reusable Core Motion capture + watch connectivity primitives
+- `MotionLearning`: iOS-oriented recording, prediction, history, relabeling, and export UI
+- `MotionWorkout`: watch-oriented workout recording flow with optional sync to iPhone
 
 ## Requirements
 
 - Xcode 16+
-- Swift 6
+- Swift 6 (`// swift-tools-version: 6.0`)
 - iOS 18+
-- watchOS 9+ (declared in `Package.swift`; see known limitations)
+- watchOS 11+
 
-## Package Integration
+## Products
 
-Add this package to your project and import `MotionLearning`:
+### `MotionLearning` (library)
+
+High-level SwiftUI experience backed by Core Data and Core ML.
+
+Current behavior:
+
+- Records device motion at 50 Hz in 1-second windows
+- Runs on-device prediction using `SkateClassifier.mlmodel`
+- Stores sessions in Core Data (`MotionModel.xcdatamodel`)
+- Shows recording history (date-range filtered)
+- Supports session editing:
+  - title editing
+  - per-window label editing (`-1...2`)
+  - batch "all labels" editing
+  - chart-based push marker editing with relabel save-copy workflow
+- Exports windows to CSV and shares via system share sheet (iOS)
+- Optional watch sync commands/messages through `WatchConnectivityService`
+- Optional sound feedback during recording
+
+### `MotionRecorder` (library)
+
+Reusable low-level components:
+
+- `MotionRecorder` (`CMMotionManager`, 50 Hz, windowed callbacks)
+- Domain models (`Motion`, `MotionData`, `MotionSensorData`, `Device`)
+- `WatchConnectivityService` and connectivity command model
+- iOS `BackgroundManager` helper
+
+### `MotionWorkout` (library)
+
+Watch-focused SwiftUI flow:
+
+- Starts/stops `HKWorkoutSession` (`.skatingSports`, outdoor)
+- Records motion windows via `MotionRecorder`
+- Optional iPhone command sync (start/stop)
+- Sends recorded windows back to iPhone through WatchConnectivity
+
+## Quick Start
+
+Add the package to your project, then import the product you need.
+
+`MotionLearning`:
 
 ```swift
 import MotionLearning
@@ -34,84 +69,60 @@ struct ContentView: View {
 }
 ```
 
-## Architecture
+`MotionWorkout`:
 
-- `Sources/MotionLearning/MotionLearning.swift`
-  - Package entry view (tab navigation, environment wiring)
-- `Sources/MotionLearning/UI/ViewModel/MotionViewModel.swift`
-  - Main-actor view model that coordinates UI actions
-- `Sources/MotionLearning/Data/Service`
-  - `MotionService`: app-level orchestration
-  - `MotionRecorder`: streaming motion capture and chunking
-  - `MotionClassifier`: Core ML inference wrapper
-- `Sources/MotionLearning/Data/Repository/MotionRepository.swift`
-  - Core Data CRUD for `Motion`
-- `Sources/MotionLearning/Domain/Model`
-  - `Motion`, `MotionData`, `MotionSensorData`, `Prediction`, `Device`
-- `Sources/MotionLearning/Domain/UseCase`
-  - `SaveMotionDataCSVUseCase`, `TurnSoundOnUseCase`
+```swift
+import MotionWorkout
+import SwiftUI
 
-## Data Flow
+struct WatchContentView: View {
+    var body: some View {
+        MotionWorkout()
+    }
+}
+```
 
-1. `MotionRecordingView` triggers `MotionViewModel.startRecording()`.
-2. `MotionService` creates a `currentRecording` and starts `MotionRecorder`.
-3. `MotionRecorder` accumulates `CMDeviceMotion` samples into 1-second chunks.
-4. `MotionService.motionDataRecorded` maps samples to domain models and runs prediction.
-5. New windows append to `currentRecording.data`.
-6. Save writes session data to Core Data via `MotionRepository`.
+`MotionRecorder`:
 
-## Label Semantics
+```swift
+import MotionRecorder
+```
 
-`String.motionDescription` maps labels as:
+## Data and Labels
 
-- `-1` -> Not Skating
-- `0` -> Skating
-- `1` -> Single Push
-- `2` -> Double Push
+Each `MotionData` window contains:
 
-## Export
+- `AccelerationX`, `AccelerationY`, `AccelerationZ`
+- `RotationX`, `RotationY`, `RotationZ`
 
-`SaveMotionDataCSVUseCase` exports one CSV per `MotionData` window into `NSTemporaryDirectory()`.
+Label mapping (`String.motionDescription`):
 
-CSV columns:
+- `-1` = Not Skating
+- `0` = Skating
+- `1` = Single Push
+- `2` = Double Push
 
-- `AccelerationX`
-- `AccelerationY`
-- `AccelerationZ`
-- `RotationX`
-- `RotationY`
-- `RotationZ`
+## Host App Configuration
 
-## Permissions and Entitlements
+Configure these in the consuming app target:
 
-This package uses APIs that require host-app configuration:
+- Motion usage description (`Info.plist`)
+- Watch Connectivity capability (if syncing watch/phone)
+- HealthKit workout capability and entitlements (for `MotionWorkout`)
+- Background behavior support as needed for long recordings (iOS)
 
-- Motion usage descriptions in `Info.plist` (Core Motion)
-- Watch Connectivity capability when using watch sync
-- Background behavior (iOS) if recording while app transitions to background
+## Resources
 
-Configure these in the consuming app target.
+Package target resources currently include:
 
-## Localization
-
-Localized strings are stored in:
-
-- `Sources/MotionLearning/UI/Resources/Localizable.xcstrings`
-
-## Development
-
-Build from Xcode using the package workspace.
-
-Current package resources:
-
-- `UI/Resources`
-- `Data/Repository/CoreML`
+- `Sources/MotionLearning/UI/Resources`
+- `Sources/MotionLearning/Data/Repository/CoreML`
 
 ## Known Limitations
 
-- `MotionClassifier` currently loads the model from `Bundle.main`; in Swift Package contexts this can fail because package resources live in `Bundle.module`.
-- The package declares watchOS support, but some files currently use iOS-only APIs (`UIKit`/`UIApplication`/`UIViewControllerRepresentable`) without platform guards.
-- There is no automated test target yet (unit/UI tests).
+- `MotionClassifier` loads `SkateClassifier` from `Bundle.main`; package resources are usually in `Bundle.module`.
+- The package declares watchOS support globally, but `MotionLearning` includes iOS-only APIs (`UIApplication`, `UIViewControllerRepresentable`) and is not fully platform-guarded.
+- No automated test target is currently included.
 
 ## Repository Layout
 
@@ -120,18 +131,10 @@ motion-learning/
   Package.swift
   Sources/
     MotionLearning/
-      MotionLearning.swift
-      Data/
-      Domain/
-      UI/
+    MotionRecorder/
+    MotionWorkout/
 ```
 
-## Suggested Next Steps
-
-1. Replace `Bundle.main` with `Bundle.module` in model loading.
-2. Add `#if os(iOS)` guards or platform-specific wrappers around iOS-only UI/utility code.
-3. Add Swift Testing-based unit tests for model decoding/encoding, repository mapping, and CSV export.
-
-# License
+## License
 
 MIT

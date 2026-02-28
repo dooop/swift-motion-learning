@@ -7,6 +7,7 @@
 
 import Combine
 import Foundation
+import MotionRecorder
 
 @MainActor
 class MotionViewModel: ObservableObject {

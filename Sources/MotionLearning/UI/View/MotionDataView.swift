@@ -6,6 +6,7 @@
 //
 
 import Charts
+import MotionRecorder
 import SwiftUI
 
 struct MotionDataView: View {
@@ -83,9 +84,7 @@ struct MotionDataView: View {
   }
 }
 
-struct MotionDataView_Previews: PreviewProvider {
-  static var previews: some View {
-    let data = MotionData(label: "-1", device: "watch", timestamp: Date(), data: [])
-    MotionDataView(motionData: data)
-  }
+#Preview {
+  let data = MotionData(label: "-1", device: "watch", timestamp: Date(), data: [])
+  MotionDataView(motionData: data)
 }

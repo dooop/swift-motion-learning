@@ -5,6 +5,7 @@
 //
 
 import Charts
+import MotionRecorder
 import SwiftUI
 
 struct MotionSessionChartView: View {

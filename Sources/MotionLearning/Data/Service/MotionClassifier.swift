@@ -6,6 +6,7 @@
 //
 
 import CoreML
+import MotionRecorder
 
 class MotionClassifier {
 

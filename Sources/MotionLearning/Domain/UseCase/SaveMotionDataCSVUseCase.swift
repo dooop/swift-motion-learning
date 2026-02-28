@@ -6,6 +6,7 @@
 //
 
 import Foundation
+import MotionRecorder
 
 struct SaveMotionDataCSVUseCase {
   let motionData: MotionData

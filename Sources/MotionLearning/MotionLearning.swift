@@ -14,28 +14,17 @@ public struct MotionLearning: View {
   public init() {}
 
   public var body: some View {
-    TabView {
-      NavigationView {
-        MotionRecordingView()
-          .navigationTitle("Recording")
-      }.tabItem {
-        Image(systemName: "figure.skating")
-        Text("Recording")
-      }
-
-      NavigationView {
-        MotionHistoryView()
-          .navigationTitle("History")
-      }.tabItem {
-        Image(systemName: "clock")
-        Text("History")
-      }
+    NavigationView {
+      MotionRecordingView()
+        .navigationTitle("Recording")
+    }.tabItem {
+      Image(systemName: "figure.skating")
+      Text("Recording")
     }
     .environmentObject(viewModel)
-    .tint(.accentColor)
   }
 }
 
 #Preview {
-    MotionLearning()
+  MotionLearning()
 }

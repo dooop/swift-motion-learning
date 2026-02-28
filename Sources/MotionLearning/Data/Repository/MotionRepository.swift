@@ -7,6 +7,7 @@
 
 import CoreData
 import CoreMotion
+import MotionRecorder
 
 class MotionRepository {
 

@@ -30,7 +30,7 @@ struct MotionHistoryView: View {
               motion: motion,
               viewModel: viewModel)
           ) {
-            VStack(alignment: .listRowSeparatorLeading, spacing: 4) {
+            VStack(alignment: .leading, spacing: 4) {
               let motionTitle = motion.data.count == 1 ? "Motion" : "Motions"
               Text("\(motion.title ?? " ")")
               Text(
@@ -50,9 +50,7 @@ struct MotionHistoryView: View {
   }
 }
 
-struct MotionHistoryView_Previews: PreviewProvider {
-  static var previews: some View {
-    MotionHistoryView()
-      .environmentObject(MotionViewModel())
-  }
+#Preview {
+  MotionHistoryView()
+    .environmentObject(MotionViewModel())
 }

@@ -6,6 +6,7 @@
 //
 
 import CoreMotion
+import MotionRecorder
 
 @MainActor
 class MotionService {
@@ -34,8 +35,8 @@ class MotionService {
     return MotionClassifier()
   }()
 
-  private lazy var connectivity: WatchConnectivityManager = {
-    return WatchConnectivityManager.shared
+  private lazy var connectivity: WatchConnectivityService = {
+    return WatchConnectivityService.shared
   }()
 
   @Published var soundOn = false

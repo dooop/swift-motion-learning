@@ -5,12 +5,14 @@
 //  Created by Dominic Opitz on 30.03.23.
 //
 
+import MotionRecorder
 import SwiftUI
 
 struct MotionRecordingView: View {
   @EnvironmentObject var viewModel: MotionViewModel
-  @StateObject var connectivityManager = WatchConnectivityManager.shared
+  @StateObject var connectivityManager = WatchConnectivityService.shared
   @State var syncWatch = false
+  @State var showHistory = false
 
   var body: some View {
     VStack(spacing: 24) {
@@ -57,27 +59,43 @@ struct MotionRecordingView: View {
         }
       }
     }
+    .sheet(
+      isPresented: $showHistory,
+      content: {
+        NavigationView {
+          MotionHistoryView()
+            .navigationTitle("History")
+        }
+      }
+    )
     .toolbar {
+      ToolbarItem {
+        Button(action: {
+          showHistory = true
+        }) {
+          Image(systemName: "clock")
+        }
+      }
       if viewModel.recording {
-        ToolbarItem(placement: .navigationBarTrailing) {
+        ToolbarItem {
           ProgressView()
         }
       }
       if let motion = viewModel.currentRecording {
-        ToolbarItem(placement: .navigationBarTrailing) {
+        ToolbarItem {
           Button(action: {
             viewModel.saveMotion(motion)
           }) {
             Image(systemName: "square.and.arrow.down")
           }
         }
-        ToolbarItem(placement: .navigationBarTrailing) {
+        ToolbarItem {
           NavigationLink(
             destination: MotionView(
               motion: motion,
               viewModel: viewModel)
           ) {
-            Image(systemName: "figure.skating")
+            Image(systemName: "chart.xyaxis.line")
           }
         }
       }
@@ -86,8 +104,8 @@ struct MotionRecordingView: View {
   }
 }
 
-struct MotionRecordingView_Previews: PreviewProvider {
-  static var previews: some View {
+#Preview {
+  NavigationView {
     MotionRecordingView()
       .environmentObject(MotionViewModel())
   }
