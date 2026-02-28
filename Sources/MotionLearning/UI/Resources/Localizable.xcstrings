@@ -1,0 +1,192 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "" : {
+
+    },
+    "%@" : {
+
+    },
+    "%@ - %lld %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ - %2$lld %3$@"
+          }
+        }
+      }
+    },
+    "Acceleration" : {
+
+    },
+    "Acceleration X" : {
+
+    },
+    "Acceleration X: %lf" : {
+
+    },
+    "Acceleration Y" : {
+
+    },
+    "Acceleration Y: %lf" : {
+
+    },
+    "Acceleration Z" : {
+
+    },
+    "Acceleration Z: %lf" : {
+
+    },
+    "Add" : {
+
+    },
+    "All Labels %@" : {
+
+    },
+    "Axis" : {
+
+    },
+    "Cancel" : {
+
+    },
+    "Delete" : {
+
+    },
+    "Delete Recording" : {
+
+    },
+    "Detected pushes" : {
+
+    },
+    "Device: %@" : {
+
+    },
+    "Do you want to delete this recording permanently?" : {
+
+    },
+    "Done" : {
+
+    },
+    "From" : {
+
+    },
+    "History" : {
+
+    },
+    "ID: %@" : {
+
+    },
+    "Index: %lld" : {
+
+    },
+    "Label %@ - %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Label %1$@ - %2$@"
+          }
+        }
+      }
+    },
+    "Label:" : {
+
+    },
+    "Label: %@ (%@)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Label: %1$@ (%2$@)"
+          }
+        }
+      }
+    },
+    "Max" : {
+
+    },
+    "Min" : {
+
+    },
+    "No pushes marked. Drag in the chart to add/move markers." : {
+
+    },
+    "Predict" : {
+
+    },
+    "Prediction" : {
+
+    },
+    "Push" : {
+
+    },
+    "Push %lld" : {
+
+    },
+    "Push marker %lld" : {
+
+    },
+    "Pushes" : {
+
+    },
+    "Recording" : {
+
+    },
+    "Rotation" : {
+
+    },
+    "Rotation X" : {
+
+    },
+    "Rotation X: %lf" : {
+
+    },
+    "Rotation Y" : {
+
+    },
+    "Rotation Y: %lf" : {
+
+    },
+    "Rotation Z" : {
+
+    },
+    "Rotation Z: %lf" : {
+
+    },
+    "Save copy" : {
+
+    },
+    "Skating" : {
+
+    },
+    "Time" : {
+
+    },
+    "Timestamp" : {
+
+    },
+    "Timestamp: %@" : {
+
+    },
+    "Timestamp: %lf" : {
+
+    },
+    "Title" : {
+
+    },
+    "To" : {
+
+    },
+    "Window" : {
+
+    },
+    "Window End" : {
+
+    },
+    "Window Start" : {
+
+    }
+  },
+  "version" : "1.1"
+}

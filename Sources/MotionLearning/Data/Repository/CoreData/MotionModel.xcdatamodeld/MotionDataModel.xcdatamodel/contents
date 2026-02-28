@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<model type="com.apple.IDECoreDataModeler.DataModel" documentVersion="1.0" lastSavedToolsVersion="22522" systemVersion="22G630" minimumToolsVersion="Automatic" sourceLanguage="Swift" userDefinedModelVersionIdentifier="">
+    <entity name="MotionDataEntity" representedClassName="MotionDataEntity" syncable="YES" codeGenerationType="class">
+        <attribute name="device" optional="YES" attributeType="String"/>
+        <attribute name="label" optional="YES" attributeType="String"/>
+        <attribute name="timestamp" attributeType="Date" usesScalarValueType="NO"/>
+        <relationship name="motion" optional="YES" maxCount="1" deletionRule="Nullify" destinationEntity="MotionEntity" inverseName="data" inverseEntity="MotionEntity"/>
+        <relationship name="sensorData" optional="YES" toMany="YES" deletionRule="Cascade" ordered="YES" destinationEntity="MotionSensorDataEntity" inverseName="data" inverseEntity="MotionSensorDataEntity"/>
+    </entity>
+    <entity name="MotionEntity" representedClassName="MotionEntity" syncable="YES" codeGenerationType="class">
+        <attribute name="timestamp" attributeType="Date" usesScalarValueType="NO"/>
+        <attribute name="title" optional="YES" attributeType="String"/>
+        <attribute name="uuid" attributeType="UUID" usesScalarValueType="NO"/>
+        <relationship name="data" toMany="YES" deletionRule="Cascade" ordered="YES" destinationEntity="MotionDataEntity" inverseName="motion" inverseEntity="MotionDataEntity"/>
+    </entity>
+    <entity name="MotionSensorDataEntity" representedClassName="MotionSensorDataEntity" syncable="YES" codeGenerationType="class">
+        <attribute name="accelerationX" optional="YES" attributeType="Double" defaultValueString="0.0" usesScalarValueType="YES"/>
+        <attribute name="accelerationY" optional="YES" attributeType="Double" defaultValueString="0.0" usesScalarValueType="YES"/>
+        <attribute name="accelerationZ" optional="YES" attributeType="Double" defaultValueString="0.0" usesScalarValueType="YES"/>
+        <attribute name="rotationX" optional="YES" attributeType="Double" defaultValueString="0.0" usesScalarValueType="YES"/>
+        <attribute name="rotationY" optional="YES" attributeType="Double" defaultValueString="0.0" usesScalarValueType="YES"/>
+        <attribute name="rotationZ" optional="YES" attributeType="Double" defaultValueString="0.0" usesScalarValueType="YES"/>
+        <attribute name="timestamp" optional="YES" attributeType="Double" defaultValueString="0.0" usesScalarValueType="YES"/>
+        <attribute name="uuid" optional="YES" attributeType="UUID" usesScalarValueType="NO"/>
+        <relationship name="data" optional="YES" maxCount="1" deletionRule="Nullify" destinationEntity="MotionDataEntity" inverseName="sensorData" inverseEntity="MotionDataEntity"/>
+    </entity>
+</model>
