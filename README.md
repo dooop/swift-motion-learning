@@ -131,3 +131,7 @@ motion-learning/
 1. Replace `Bundle.main` with `Bundle.module` in model loading.
 2. Add `#if os(iOS)` guards or platform-specific wrappers around iOS-only UI/utility code.
 3. Add Swift Testing-based unit tests for model decoding/encoding, repository mapping, and CSV export.
+
+# License
+
+MIT
