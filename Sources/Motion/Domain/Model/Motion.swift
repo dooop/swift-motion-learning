@@ -20,13 +20,11 @@ public struct Motion: Identifiable, Codable, Sendable {
     self.data = data
   }
 
-  func encode() -> Data {
-    let data = try! PropertyListEncoder.init().encode(self)
-    return data
+  public func encode() throws -> Data {
+    try PropertyListEncoder().encode(self)
   }
 
-  static func decode(_ data: Data) -> Motion {
-    let motion = try! PropertyListDecoder.init().decode(Motion.self, from: data)
-    return motion
+  public static func decode(_ data: Data) throws -> Motion {
+    try PropertyListDecoder().decode(Motion.self, from: data)
   }
 }

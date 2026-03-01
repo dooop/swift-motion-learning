@@ -6,7 +6,7 @@
 //
 
 import Charts
-import MotionRecorder
+import Motion
 import SwiftUI
 
 struct MotionDataView: View {
@@ -80,7 +80,9 @@ struct MotionDataView: View {
     .navigationTitle(
       "Label \(motionData.label ?? "missing") - \(motionData.timestamp.formatted(date: .omitted, time: .standard))"
     )
-    .navigationBarTitleDisplayMode(.inline)
+    #if os(iOS) || os(watchOS)
+      .navigationBarTitleDisplayMode(.inline)
+    #endif
   }
 }
 

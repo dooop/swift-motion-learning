@@ -5,8 +5,12 @@
 //  Created by Dominic Opitz on 31.03.23.
 //
 
-import MotionRecorder
+import Motion
 import SwiftUI
+
+#if os(iOS)
+  import UIKit
+#endif
 
 struct MotionView: View {
   @State var motion: Motion
@@ -34,17 +38,21 @@ struct MotionView: View {
             set: { motion.title = $0.isEmpty ? nil : $0 }
           )
         )
-        .toolbar {
-          ToolbarItem(placement: .keyboard) {
-            Button("Done") {
-              UIApplication.shared.sendAction(
-                #selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+        #if os(iOS)
+          .toolbar {
+            ToolbarItem(placement: .keyboard) {
+              Button("Done") {
+                UIApplication.shared.sendAction(
+                  #selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+              }
             }
           }
-        }
+        #endif
         HStack {
           Button(viewModel.configuration.predictButtonTitle) {
-            motion = viewModel.predictMotion(motion, mode: mode)
+            Task {
+              motion = await viewModel.predictMotion(motion, mode: mode)
+            }
           }
           Spacer()
           Picker(viewModel.configuration.predictionPickerTitle, selection: $mode) {
@@ -120,7 +128,7 @@ struct MotionView: View {
       }
     }
     .toolbar {
-      ToolbarItem(placement: .navigationBarTrailing) {
+      ToolbarItem {
         Button(action: {
           viewModel.saveMotion(motion)
           presentationMode.wrappedValue.dismiss()
@@ -128,14 +136,14 @@ struct MotionView: View {
           Image(systemName: "square.and.arrow.down")
         }
       }
-      ToolbarItem(placement: .navigationBarTrailing) {
+      ToolbarItem {
         Button(action: {
           deleting = true
         }) {
           Image(systemName: "trash")
         }
       }
-      ToolbarItem(placement: .navigationBarTrailing) {
+      ToolbarItem {
         Button(action: {
           sharing = true
         }) {

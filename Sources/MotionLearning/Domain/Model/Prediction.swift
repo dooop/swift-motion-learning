@@ -7,8 +7,14 @@
 
 import Foundation
 
-struct Prediction: Sendable {
-  let mode: PredictionMode
-  let label: String
-  let probability: Double
+public struct Prediction: Sendable {
+  public let mode: PredictionMode
+  public let label: String
+  public let probability: Double
+
+  public init(mode: PredictionMode, label: String, probability: Double) {
+    self.mode = mode
+    self.label = label
+    self.probability = probability
+  }
 }

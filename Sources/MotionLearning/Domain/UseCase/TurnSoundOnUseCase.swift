@@ -9,7 +9,9 @@ import Foundation
 
 @MainActor
 struct TurnSoundOnUseCase {
+  let service: MotionService
+
   func execute(_ on: Bool) {
-    MotionService.shared.soundOn = on
+    service.turnSoundOn(on)
   }
 }

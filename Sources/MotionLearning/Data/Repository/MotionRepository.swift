@@ -5,50 +5,59 @@
 //  Created by Dominic Opitz on 29.03.23.
 //
 
-import CoreData
-import CoreMotion
-import MotionRecorder
+import Foundation
+import Motion
+import SwiftData
 
-class MotionRepository {
+actor MotionRepository {
+  private let container: ModelContainer?
 
-  private lazy var persistentContainer: NSPersistentContainer = {
-    let container = NSPersistentContainer(name: "MotionModel")
-    container.loadPersistentStores { (_, error) in
-      if let error = error {
-        fatalError("Failed to load persistent stores: \(error)")
+  init(storage: MotionLearningConfiguration.Storage) {
+    let schema = Schema([
+      MotionSessionRecord.self,
+      MotionWindowRecord.self,
+      MotionSampleRecord.self,
+    ])
+
+    do {
+      let configuration = ModelConfiguration(isStoredInMemoryOnly: storage.inMemoryOnly)
+      container = try ModelContainer(for: schema, configurations: [configuration])
+    } catch {
+      do {
+        let fallbackConfiguration = ModelConfiguration(isStoredInMemoryOnly: true)
+        container = try ModelContainer(for: schema, configurations: [fallbackConfiguration])
+      } catch {
+        container = nil
       }
     }
-    return container
-  }()
-
-  private var context: NSManagedObjectContext {
-    return persistentContainer.viewContext
   }
 
   func fetchMotions(from startDate: Date, to endDate: Date) -> [Motion] {
-    let fetchRequest: NSFetchRequest<MotionEntity> = MotionEntity.fetchRequest()
-    fetchRequest.predicate = NSPredicate(
-      format: "timestamp >= %@ AND timestamp <= %@",
-      startDate as NSDate,
-      endDate as NSDate)
+    guard let container else { return [] }
+    let context = ModelContext(container)
+    let predicate = #Predicate<MotionSessionRecord> {
+      $0.timestamp >= startDate && $0.timestamp <= endDate
+    }
+    var descriptor = FetchDescriptor<MotionSessionRecord>(
+      predicate: predicate,
+      sortBy: [SortDescriptor(\.timestamp, order: .reverse)]
+    )
+    descriptor.includePendingChanges = false
 
     do {
-      let results = try context.fetch(fetchRequest)
-      return results.map { result in
-        let motionData = result.data?.array as? [MotionDataEntity] ?? []
-        return Motion(
-          id: result.uuid!,
-          timestamp: result.timestamp!,
-          title: result.title,
-          data: motionData.map { motion in
-            let sensorData = motion.sensorData?.array as? [MotionSensorDataEntity] ?? []
-            return MotionData(
-              label: motion.label,
-              device: motion.device ?? Device.current.name,
-              timestamp: motion.timestamp!,
-              data: sensorData.map({
+      return try context.fetch(descriptor).map {
+        Motion(
+          id: $0.id,
+          timestamp: $0.timestamp,
+          title: $0.title,
+          data: $0.data.sorted(by: { $0.timestamp < $1.timestamp }).map {
+            MotionData(
+              label: $0.label,
+              device: $0.device,
+              timestamp: $0.timestamp,
+              data: $0.sensorData.map {
                 MotionSensorData(
-                  id: $0.uuid ?? UUID(),
+                  id: $0.id,
                   timestamp: $0.timestamp,
                   accelerationX: $0.accelerationX,
                   accelerationY: $0.accelerationY,
@@ -56,72 +65,69 @@ class MotionRepository {
                   rotationX: $0.rotationX,
                   rotationY: $0.rotationY,
                   rotationZ: $0.rotationZ)
-              }))
-          }
-        )
-      }.sorted(by: { $0.timestamp > $1.timestamp })
+              })
+          })
+      }
     } catch {
-      print("Error fetching MotionEntities: \(error)")
       return []
     }
   }
 
   func saveMotion(_ motion: Motion) {
-    deleteMotion(motion)
-    let entity =
-      NSEntityDescription
-      .insertNewObject(forEntityName: "MotionEntity", into: context) as! MotionEntity
+    guard let container else { return }
+    let context = ModelContext(container)
+    deleteMotion(motion, using: context)
 
-    entity.uuid = motion.id
-    entity.title = motion.title
-    entity.timestamp = motion.timestamp
+    let record = MotionSessionRecord(
+      id: motion.id,
+      timestamp: motion.timestamp,
+      title: motion.title,
+      data: motion.data.map { data in
+        MotionWindowRecord(
+          label: data.label,
+          device: data.device,
+          timestamp: data.timestamp,
+          sensorData: data.data.map { sensorData in
+            MotionSampleRecord(
+              id: sensorData.id,
+              timestamp: sensorData.timestamp,
+              accelerationX: sensorData.accelerationX,
+              accelerationY: sensorData.accelerationY,
+              accelerationZ: sensorData.accelerationZ,
+              rotationX: sensorData.rotationX,
+              rotationY: sensorData.rotationY,
+              rotationZ: sensorData.rotationZ)
+          })
+      })
 
-    for data in motion.data {
-      let motionDataEntity =
-        NSEntityDescription
-        .insertNewObject(forEntityName: "MotionDataEntity", into: context) as! MotionDataEntity
-      motionDataEntity.label = data.label
-      motionDataEntity.device = data.device
-      motionDataEntity.timestamp = data.timestamp
-
-      for sensorData in data.data {
-        let motionSensorDataEntity =
-          NSEntityDescription
-          .insertNewObject(forEntityName: "MotionSensorDataEntity", into: context)
-          as! MotionSensorDataEntity
-        motionSensorDataEntity.uuid = sensorData.id
-        motionSensorDataEntity.timestamp = sensorData.timestamp
-        motionSensorDataEntity.accelerationX = sensorData.accelerationX
-        motionSensorDataEntity.accelerationY = sensorData.accelerationY
-        motionSensorDataEntity.accelerationZ = sensorData.accelerationZ
-        motionSensorDataEntity.rotationX = sensorData.rotationX
-        motionSensorDataEntity.rotationY = sensorData.rotationY
-        motionSensorDataEntity.rotationZ = sensorData.rotationZ
-        motionDataEntity.addToSensorData(motionSensorDataEntity)
-      }
-
-      entity.addToData(motionDataEntity)
-    }
-
+    context.insert(record)
     do {
       try context.save()
     } catch {
-      print("Error saving MotionEntity: \(error)")
     }
   }
 
   func deleteMotion(_ motion: Motion) {
-    let fetchRequest: NSFetchRequest<MotionEntity> = MotionEntity.fetchRequest()
-    fetchRequest.predicate = NSPredicate(format: "uuid == %@", motion.id as CVarArg)
-
+    guard let container else { return }
+    let context = ModelContext(container)
+    deleteMotion(motion, using: context)
     do {
-      let results = try context.fetch(fetchRequest)
-      for result in results {
-        context.delete(result)
-      }
       try context.save()
     } catch {
-      print("Error deleting MotionEntity: \(error)")
+    }
+  }
+
+  private func deleteMotion(_ motion: Motion, using context: ModelContext) {
+    let predicate = #Predicate<MotionSessionRecord> {
+      $0.id == motion.id
+    }
+    let descriptor = FetchDescriptor<MotionSessionRecord>(predicate: predicate)
+    do {
+      let matches = try context.fetch(descriptor)
+      for match in matches {
+        context.delete(match)
+      }
+    } catch {
     }
   }
 }

@@ -5,71 +5,93 @@
 //  Created by Dominic Opitz on 08.04.23.
 //
 
-import CoreMotion
+import Foundation
 
-class SensorRecorder {
-  private let recorder = CMSensorRecorder()
-  private let userDefaults = UserDefaults.standard
-  private let startDateKey = "SensorRecorder.startDate"
-  private let endDateKey = "SensorRecorder.endDate"
+#if os(iOS) || os(watchOS)
+  import CoreMotion
 
-  @Published private(set) var recording = false
-  @Published private(set) var data: [CMAccelerometerData] = []
+  class SensorRecorder {
+    private let recorder = CMSensorRecorder()
+    private let userDefaults = UserDefaults.standard
+    private let startDateKey = "SensorRecorder.startDate"
+    private let endDateKey = "SensorRecorder.endDate"
 
-  init() {
-    let now = Date()
-    if let startDate = userDefaults.object(forKey: startDateKey) as? Date,
-      let endDate = userDefaults.object(forKey: endDateKey) as? Date,
-      startDate <= now,
-      endDate >= now
-    {
+    @Published private(set) var recording = false
+    @Published private(set) var data: [CMAccelerometerData] = []
+
+    init() {
+      let now = Date()
+      if let startDate = userDefaults.object(forKey: startDateKey) as? Date,
+        let endDate = userDefaults.object(forKey: endDateKey) as? Date,
+        startDate <= now,
+        endDate >= now
+      {
+        recording = true
+      } else {
+        fetchRecording()
+      }
+    }
+
+    func startRecording(duration: TimeInterval) {
+      guard CMSensorRecorder.isAccelerometerRecordingAvailable() else {
+        return
+      }
+
+      let startDate = Date()
+      let endDate = startDate.addingTimeInterval(duration)
+
+      recorder.recordAccelerometer(forDuration: duration)
+      userDefaults.set(startDate, forKey: startDateKey)
+      userDefaults.set(endDate, forKey: endDateKey)
       recording = true
-    } else {
+    }
+
+    func stopRecording() {
+      userDefaults.set(Date(), forKey: endDateKey)
+      recording = false
       fetchRecording()
     }
-  }
 
-  func startRecording(duration: TimeInterval) {
-    guard CMSensorRecorder.isAccelerometerRecordingAvailable() else {
-      print("Accelerometer recording is not available")
-      return
+    func resetRecording() {
+      userDefaults.set(nil, forKey: startDateKey)
+      userDefaults.set(nil, forKey: endDateKey)
+      recording = false
     }
 
-    let startDate = Date()
-    let endDate = startDate.addingTimeInterval(duration)
+    func fetchRecording() {
+      var data: [CMAccelerometerData] = []
+      guard let startDate = userDefaults.object(forKey: startDateKey) as? Date,
+        let endDate = userDefaults.object(forKey: endDateKey) as? Date,
+        let recorderData = recorder.accelerometerData(from: startDate, to: endDate)
+      else {
+        return
+      }
 
-    recorder.recordAccelerometer(forDuration: duration)
-    userDefaults.set(startDate, forKey: startDateKey)
-    userDefaults.set(endDate, forKey: endDateKey)
-    recording = true
+      var iterator = NSFastEnumerationIterator(recorderData)
+      while let accelerometerData = iterator.next() as? CMAccelerometerData {
+        data.append(accelerometerData)
+      }
+
+      self.data = data
+    }
   }
+#else
+  class SensorRecorder {
+    @Published private(set) var recording = false
 
-  func stopRecording() {
-    userDefaults.set(Date(), forKey: endDateKey)
-    recording = false
-    fetchRecording()
-  }
-
-  func resetRecording() {
-    userDefaults.set(nil, forKey: startDateKey)
-    userDefaults.set(nil, forKey: endDateKey)
-    recording = false
-  }
-
-  func fetchRecording() {
-    var data: [CMAccelerometerData] = []
-    guard let startDate = userDefaults.object(forKey: startDateKey) as? Date,
-      let endDate = userDefaults.object(forKey: endDateKey) as? Date,
-      let recorderData = recorder.accelerometerData(from: startDate, to: endDate)
-    else {
-      return
+    init() {
     }
 
-    var iterator = NSFastEnumerationIterator(recorderData)
-    while let accelerometerData = iterator.next() as? CMAccelerometerData {
-      data.append(accelerometerData)
+    func startRecording(duration: TimeInterval) {
     }
 
-    self.data = data
+    func stopRecording() {
+    }
+
+    func resetRecording() {
+    }
+
+    func fetchRecording() {
+    }
   }
-}
+#endif

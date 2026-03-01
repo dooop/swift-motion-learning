@@ -5,13 +5,11 @@
 //  Created by Dominic Opitz on 30.03.23.
 //
 
-import MotionRecorder
+import Motion
 import SwiftUI
 
 struct MotionRecordingView: View {
   @EnvironmentObject var viewModel: MotionViewModel
-  @StateObject var connectivityManager = WatchConnectivityService.shared
-  @State var syncWatch = false
   @State var showHistory = false
 
   var body: some View {
@@ -23,12 +21,10 @@ struct MotionRecordingView: View {
       let soundImage =
         viewModel.soundOn ? Image(systemName: "speaker.wave.1") : Image(systemName: "speaker.slash")
       let syncImage =
-        syncWatch ? Image(systemName: "applewatch") : Image(systemName: "applewatch.slash")
+        viewModel.syncWatch
+        ? Image(systemName: "applewatch") : Image(systemName: "applewatch.slash")
 
       Button(action: {
-        if syncWatch, connectivityManager.available {
-          connectivityManager.sendMessage([Connectivity.record.command: !viewModel.recording])
-        }
         recordingAction()
       }) {
         recordingImage
@@ -38,9 +34,9 @@ struct MotionRecordingView: View {
       }
 
       HStack(spacing: 12) {
-        if connectivityManager.available {
+        if viewModel.connectivityAvailable {
           Button(action: {
-            syncWatch = !syncWatch
+            viewModel.syncWatch.toggle()
           }) {
             syncImage
               .resizable()
@@ -66,10 +62,11 @@ struct MotionRecordingView: View {
           MotionHistoryView()
             .navigationTitle(viewModel.configuration.historyTitle)
         }
+        .presentationDragIndicator(.visible)
       }
     )
     .toolbar {
-      ToolbarItem(placement: .topBarLeading) {
+      ToolbarItem(placement: .navigationBarLeading) {
         Button(action: {
           showHistory = true
         }) {
@@ -77,19 +74,19 @@ struct MotionRecordingView: View {
         }
       }
       if viewModel.recording {
-        ToolbarItem(placement: .topBarTrailing) {
+        ToolbarItem {
           ProgressView()
         }
       }
       if let motion = viewModel.currentRecording {
-        ToolbarItem(placement: .topBarTrailing) {
+        ToolbarItem {
           Button(action: {
             viewModel.saveMotion(motion)
           }) {
             Image(systemName: "square.and.arrow.down")
           }
         }
-        ToolbarItem(placement: .topBarTrailing) {
+        ToolbarItem {
           NavigationLink(
             destination: MotionView(
               motion: motion,

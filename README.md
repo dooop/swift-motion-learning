@@ -1,63 +1,56 @@
 # swift-motion-learning
 
-`swift-motion-learning` is a Swift Package for generic motion capture and analysis. It provides:
-
-- `MotionRecorder`: reusable Core Motion capture + watch connectivity primitives
-- `MotionLearning`: iOS-oriented recording, prediction, history, relabeling, and export UI
-- `MotionWorkout`: watch-oriented workout recording flow with optional sync to iPhone
-
-## Requirements
-
-- Xcode 16+
-- Swift 6 (`// swift-tools-version: 6.0`)
-- iOS 18+
-- watchOS 11+
+`swift-motion-learning` is a Swift Package for motion capture, analysis, and watch workout syncing.
 
 ## Products
 
-### `MotionLearning` (library)
+- `Motion`: shared motion domain models + async infrastructure
+- `MotionLearning`: iOS recording, prediction, history, relabeling, and export UI
+- `MotionLearningWorkout`: watch-focused workout flow with optional iPhone sync
 
-High-level SwiftUI experience backed by Core Data and Core ML.
+## Platform Support
 
-Current behavior:
+- iOS 18+
+- watchOS 11+
+- macOS 15+ (build support/stubs only; runtime features are focused on iOS/watchOS)
 
-- Records device motion at 50 Hz in 1-second windows
-- Runs on-device prediction using configurable Core ML model resources per prediction mode
-  (no built-in model mapping is hardcoded; provide your own)
-- Stores sessions in Core Data (`MotionModel.xcdatamodel`)
-- Shows recording history (date-range filtered)
-- Supports session editing:
-  - title editing
-  - per-window label editing (configurable label options)
-  - batch "all labels" editing
-  - chart-based marker editing with relabel save-copy workflow
-- Exports windows to CSV and shares via system share sheet (iOS)
-- Optional watch sync commands/messages through `WatchConnectivityService`
-- Optional sound feedback during recording
+## What Changed
 
-### `MotionRecorder` (library)
+- Target rename:
+  - `MotionRecorder` -> `Motion`
+  - `MotionWorkout` -> `MotionLearningWorkout`
+- Persistence moved from Core Data to SwiftData (clean reset; no migration path included).
+- Shared singletons removed from app flows.
+- Async architecture modernized:
+  - `MotionRecorder` is actor-based and emits `AsyncStream<MotionChunk>`
+  - `WatchConnectivityService` is actor-based and emits `AsyncStream<ConnectivityCommand>`
+- MotionLearning configuration was redesigned into nested domains (`recording`, `storage`, `prediction`, `ui`, `marker`, `labelOptions`).
 
-Reusable low-level components:
+## Architecture
 
-- `MotionRecorder` (`CMMotionManager`, 50 Hz, windowed callbacks)
-- Domain models (`Motion`, `MotionData`, `MotionSensorData`, `Device`)
-- `WatchConnectivityService` and connectivity command model
-- iOS `BackgroundManager` helper
+### `Motion`
 
-### `MotionWorkout` (library)
+- `MotionRecorder` actor for motion capture
+- `WatchConnectivityService` actor for watch/phone messaging
+- Shared domain models: `Motion`, `MotionData`, `MotionSensorData`, `Device`
+- Typed connectivity command model: `ConnectivityCommand`
 
-Watch-focused SwiftUI flow:
+### `MotionLearning`
 
-- Starts/stops `HKWorkoutSession` with configurable `activityType` and `locationType`
-- Records motion windows via `MotionRecorder`
-- Optional iPhone command sync (start/stop)
-- Sends recorded windows back to iPhone through WatchConnectivity
+- iOS-focused SwiftUI flow
+- SwiftData-backed repository (`MotionRepository`)
+- `MotionService` orchestrates recorder, classifier, connectivity, and persistence
+- `MotionViewModel` remains UI-facing and `@MainActor`
 
-## Quick Start
+### `MotionLearningWorkout`
 
-Add the package to your project, then import the product you need.
+- Watch-focused SwiftUI workflow
+- `WorkoutViewModel` orchestrates workout lifecycle and optional sync
+- `Workout` captures motion chunks from `MotionRecorder` and stores session data in memory for sync
 
-`MotionLearning`:
+## Configuration
+
+### MotionLearning
 
 ```swift
 import MotionLearning
@@ -67,19 +60,35 @@ struct ContentView: View {
     var body: some View {
         MotionLearning(
             configuration: MotionLearningConfiguration(
-                screenTitle: "Skate Detection",
-                tabTitle: "Skate",
-                tabSystemImage: "figure.skating",
-                predictionModes: [
-                    PredictionMode(id: "ride", title: "Ride"),
-                    PredictionMode(id: "push", title: "Pushes")
-                ],
-                classifier: .init(
-                    modelResourceNameByModeID: [
-                        "ride": "RideClassifier",
-                        "push": "PushClassifier"
+                recording: .init(
+                    sampleInterval: 0.02,
+                    windowDuration: 1.0,
+                    soundOnByDefault: true,
+                    syncWatchByDefault: false
+                ),
+                storage: .init(
+                    inMemoryOnly: false
+                ),
+                prediction: .init(
+                    modes: [
+                        PredictionMode(id: "ride", title: "Ride"),
+                        PredictionMode(id: "push", title: "Push")
                     ],
-                    modelBundle: .main
+                    defaultModeID: "ride",
+                    classifier: .init(
+                        probabilityThreshold: 0.7,
+                        modelResourceNameByModeID: [
+                            "ride": "RideClassifier",
+                            "push": "PushClassifier"
+                        ],
+                        modelBundle: .main
+                    )
+                ),
+                ui: .init(
+                    screenTitle: "Skate Detection",
+                    tabTitle: "Skate",
+                    tabSystemImage: "figure.skating",
+                    historyTitle: "History"
                 ),
                 labelOptions: [
                     .init(value: 0, storedLabel: "0", displayName: "No push"),
@@ -88,10 +97,7 @@ struct ContentView: View {
                 ],
                 marker: .init(
                     sectionTitle: "Detected pushes",
-                    emptyStateText: "No pushes marked yet.",
-                    markerTitle: "Push",
-                    markerListItemTitle: "Push",
-                    markerAccessibilityTitle: "Push marker"
+                    markerTitle: "Push"
                 )
             )
         )
@@ -99,56 +105,51 @@ struct ContentView: View {
 }
 ```
 
-`MotionWorkout`:
+### MotionLearningWorkout
 
 ```swift
-import MotionWorkout
+import MotionLearningWorkout
 import SwiftUI
 import HealthKit
 
 struct WatchContentView: View {
     var body: some View {
-        MotionWorkout(
-            configuration: MotionWorkoutConfiguration(
+        MotionLearningWorkout(
+            configuration: MotionLearningWorkoutConfiguration(
                 activityType: .other,
-                locationType: .outdoor
+                locationType: .outdoor,
+                recorder: .init(sampleInterval: 0.02, windowDuration: 1.0),
+                syncPhoneByDefault: true
             )
         )
     }
 }
 ```
 
-`MotionRecorder`:
+## Host App Requirements
 
-```swift
-import MotionRecorder
-```
-
-## Host App Configuration
-
-Configure these in the consuming app target:
+Configure these in the consuming app targets:
 
 - Motion usage description (`Info.plist`)
-- Watch Connectivity capability (if syncing watch/phone)
-- HealthKit workout capability and entitlements (for `MotionWorkout`)
-- Background behavior support as needed for long recordings (iOS)
-
-## Resources
-
-Package target resources currently include:
-
-- `Sources/MotionLearning/UI/Resources`
-- `Sources/MotionLearning/Data/Repository/CoreML`
+- Watch Connectivity capability (if watch/phone sync is enabled)
+- HealthKit entitlement/capabilities (for `MotionLearningWorkout`)
+- Any background behavior expectations for long iOS capture sessions
 
 ## Repository Layout
 
 ```text
-motion-learning/
+swift-motion-learning/
   Package.swift
   Sources/
+    Motion/
     MotionLearning/
-    MotionRecorder/
-    MotionWorkout/
+    MotionLearningWorkout/
+```
+
+## Build
+
+```bash
+swift build
 ```
 
 ## License

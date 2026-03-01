@@ -6,9 +6,9 @@
 //
 
 import CoreML
-import MotionRecorder
+import Motion
 
-class MotionClassifier {
+actor MotionClassifier {
 
   private var configuration: MotionLearningConfiguration.Classifier
   private var cachedModels: [String: MLModel] = [:]
@@ -58,11 +58,9 @@ class MotionClassifier {
       }
 
       if probability > configuration.probabilityThreshold {
-        print("Predict \(label) with \(probability) probability.")
         return Prediction(mode: mode, label: label, probability: probability)
       }
     } catch {
-      print("Prediction failed")
     }
     return nil
   }

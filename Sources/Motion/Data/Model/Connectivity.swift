@@ -7,9 +7,9 @@
 
 import Foundation
 
-public enum Connectivity: String {
-  case record, motion
-  public var command: String {
-    rawValue
-  }
+public enum Connectivity: String, Sendable {
+  case record
+  case motion
+
+  public var command: String { rawValue }
 }

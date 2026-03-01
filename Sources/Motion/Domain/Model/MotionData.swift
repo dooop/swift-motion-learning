@@ -5,7 +5,6 @@
 //  Created by Dominic Opitz on 29.03.23.
 //
 
-import CoreMotion
 import Foundation
 
 public struct MotionData: Codable, Sendable {
@@ -21,14 +20,12 @@ public struct MotionData: Codable, Sendable {
     self.data = data
   }
 
-  public func encode() -> Data {
-    let data = try! PropertyListEncoder.init().encode(self)
-    return data
+  public func encode() throws -> Data {
+    try PropertyListEncoder().encode(self)
   }
 
-  public static func decode(_ data: Data) -> MotionData {
-    let motion = try! PropertyListDecoder.init().decode(MotionData.self, from: data)
-    return motion
+  public static func decode(_ data: Data) throws -> MotionData {
+    try PropertyListDecoder().decode(MotionData.self, from: data)
   }
 }
 

@@ -5,13 +5,12 @@
 //
 
 import Charts
-import MotionRecorder
+import Motion
 import SwiftUI
 
 struct MotionSessionChartView: View {
   let motion: Motion
   let compact: Bool
-  private let windowSeconds: Double = MotionRecorder.windowDurationSeconds
   @EnvironmentObject private var viewModel: MotionViewModel
   @State private var detectedMarkers: [Date] = []
   @State private var draggingIndex: Int? = nil
@@ -258,6 +257,10 @@ struct MotionSessionChartView: View {
 // MARK: - Helpers
 
 extension MotionSessionChartView {
+  fileprivate var windowSeconds: Double {
+    viewModel.configuration.recording.windowDuration
+  }
+
   fileprivate struct Sample: Hashable, Identifiable {
     let id = UUID()
     let date: Date

@@ -1,0 +1,18 @@
+//
+//  MotionChunk.swift
+//  swift-motion-learning
+//
+//  Created by Dominic Opitz on 01.03.26.
+//
+
+import Foundation
+
+public struct MotionChunk: Sendable {
+  public let timestamp: Date
+  public let samples: [MotionSensorData]
+
+  public init(timestamp: Date, samples: [MotionSensorData]) {
+    self.timestamp = timestamp
+    self.samples = samples
+  }
+}

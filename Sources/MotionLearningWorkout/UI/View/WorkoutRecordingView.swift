@@ -6,7 +6,6 @@
 //
 
 import SwiftUI
-import WatchConnectivity
 
 struct WorkoutRecordingView: View {
   @ObservedObject var viewModel: WorkoutViewModel
@@ -17,7 +16,8 @@ struct WorkoutRecordingView: View {
       viewModel.recording
       ? Image(systemName: "stop.circle.fill") : Image(systemName: "play.circle.fill")
     let connectivityImage =
-      viewModel.connectivity ? Image(systemName: "iphone") : Image(systemName: "iphone.slash")
+      viewModel.connectivityEnabled
+      ? Image(systemName: "iphone") : Image(systemName: "iphone.slash")
 
     VStack {
       Button(action: {
@@ -28,12 +28,14 @@ struct WorkoutRecordingView: View {
       }.frame(width: 96, height: 96)
 
       Button(action: {
-        viewModel.connectivity = !viewModel.connectivity
+        viewModel.connectivityEnabled.toggle()
       }) {
         connectivityImage
           .resizable()
           .scaledToFit()
-      }.frame(width: 42, height: 42)
+      }
+      .disabled(!viewModel.connectivityAvailable)
+      .frame(width: 42, height: 42)
     }.toolbar {
       if viewModel.motion != nil {
         ToolbarItem(placement: .confirmationAction) {

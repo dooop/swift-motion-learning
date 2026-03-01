@@ -5,49 +5,51 @@
 //  Created by Dominic Opitz on 30.03.23.
 //
 
-import CoreMotion
-import MotionRecorder
+import Foundation
+import Motion
 
 @MainActor
-class MotionService {
+final class MotionService {
+  private(set) var configuration: MotionLearningConfiguration
+  private let recorder: MotionRecordingService
+  private let player: AudioPlayer
+  private let repository: MotionRepository
+  private let classifier: MotionClassifier
+  private let connectivity: WatchConnectivityService
 
-  static let shared = MotionService()
+  private var recordingTask: Task<Void, Never>?
+  private var connectivityTask: Task<Void, Never>?
 
-  private init() {
-    connectivity.delegate = self
-  }
-
-  private(set) var configuration = MotionLearningConfiguration()
-
-  private lazy var recorder: MotionRecorder = {
-    let recorder = MotionRecorder(self)
-    recorder.$recording.assign(to: &$recording)
-    return recorder
-  }()
-
-  private lazy var player: AudioPlayer = {
-    return AudioPlayer()
-  }()
-
-  private lazy var repository: MotionRepository = {
-    return MotionRepository()
-  }()
-
-  private lazy var classifier: MotionClassifier = {
-    return MotionClassifier(configuration: configuration.classifier)
-  }()
-
-  private lazy var connectivity: WatchConnectivityService = {
-    return WatchConnectivityService.shared
-  }()
-
-  @Published var soundOn = false
+  @Published var soundOn: Bool
   @Published private(set) var recording = false
   @Published private(set) var currentRecording: Motion?
 
+  init(configuration: MotionLearningConfiguration = MotionLearningConfiguration()) {
+    self.configuration = configuration
+    self.recorder = MotionRecordingService(
+      configuration: MotionRecorderConfiguration(
+        sampleInterval: configuration.recording.sampleInterval,
+        windowDuration: configuration.recording.windowDuration)
+    )
+    self.player = AudioPlayer()
+    self.repository = MotionRepository(storage: configuration.storage)
+    self.classifier = MotionClassifier(configuration: configuration.classifier)
+    self.connectivity = WatchConnectivityService()
+    self.soundOn = configuration.recording.soundOnByDefault
+    startListeningToConnectivity()
+  }
+
+  deinit {
+    recordingTask?.cancel()
+    connectivityTask?.cancel()
+  }
+
   func configure(_ configuration: MotionLearningConfiguration) {
     self.configuration = configuration
-    classifier.updateConfiguration(configuration.classifier)
+    self.soundOn = configuration.recording.soundOnByDefault
+    Task {
+      await classifier.updateConfiguration(configuration.classifier)
+    }
   }
 
   func startRecording() {
@@ -57,87 +59,110 @@ class MotionService {
       timestamp: Date(),
       title: nil,
       data: [])
-    recorder.start()
+    recording = true
+
+    recordingTask?.cancel()
+    recordingTask = Task { [weak self] in
+      guard let self else { return }
+
+      let stream = await recorder.updates()
+      await recorder.start()
+
+      for await chunk in stream {
+        if Task.isCancelled { break }
+        await process(chunk: chunk)
+      }
+    }
   }
 
   func stopRecording() {
     guard recording else { return }
-    recorder.stop()
+    recordingTask?.cancel()
+    recordingTask = nil
+    recording = false
+
+    Task {
+      await recorder.stop()
+    }
   }
 
-  func fetchMotions(from startDate: Date, to endDate: Date) -> [Motion] {
-    return repository.fetchMotions(from: startDate, to: endDate)
+  func fetchMotions(from startDate: Date, to endDate: Date) async -> [Motion] {
+    await repository.fetchMotions(from: startDate, to: endDate)
   }
 
-  func saveMotion(_ motion: Motion) {
-    repository.saveMotion(motion)
+  func saveMotion(_ motion: Motion) async {
+    await repository.saveMotion(motion)
     if motion.id == currentRecording?.id {
-      recorder.stop()
+      stopRecording()
       currentRecording = nil
     }
   }
 
-  func deleteMotion(_ motion: Motion) {
-    repository.deleteMotion(motion)
+  func deleteMotion(_ motion: Motion) async {
+    await repository.deleteMotion(motion)
     if motion.id == currentRecording?.id {
-      recorder.stop()
+      stopRecording()
       currentRecording = nil
     }
   }
 
-  func predictMotion(_ motion: Motion, mode: PredictionMode) -> Motion {
+  func predictMotion(_ motion: Motion, mode: PredictionMode) async -> Motion {
     var new = motion
     for (index, data) in motion.data.enumerated() {
-      let prediction = classifier.predict(motion: data, mode: mode)
+      let prediction = await classifier.predict(motion: data, mode: mode)
       new.data[index].label = prediction?.label
     }
     return new
   }
-}
 
-extension MotionService: MotionRecorderDelegate {
-  nonisolated func motionDataRecorded(_ data: [CMDeviceMotion]) {
-    let sensorData = data.map {
-      MotionSensorData(
-        id: UUID(),
-        timestamp: $0.timestamp,
-        accelerationX: $0.userAcceleration.x,
-        accelerationY: $0.userAcceleration.y,
-        accelerationZ: $0.userAcceleration.z,
-        rotationX: $0.rotationRate.x,
-        rotationY: $0.rotationRate.y,
-        rotationZ: $0.rotationRate.z)
-    }
+  func turnSoundOn(_ on: Bool) {
+    soundOn = on
+  }
 
-    Task { @MainActor in
-      if soundOn {
-        player.playSystemSound()
-      }
-      var motionData = MotionData(
-        label: nil,
-        device: Device.current.name,
-        timestamp: Date(),
-        data: sensorData)
-      motionData.label =
-        classifier.predict(motion: motionData, mode: configuration.defaultMode)?.label
-      currentRecording?.data.append(motionData)
+  var connectivityAvailable: Bool {
+    get async {
+      await connectivity.available
     }
   }
-}
 
-extension MotionService: WatchConnectivityDelegate {
-  nonisolated func watchConnectivityReceived(message: [String: Any]) {
-    let recordCommand = message[Connectivity.record.command] as? Bool
-    let motionPayload = message[Connectivity.motion.command] as? Data
+  func sendConnectivityCommand(_ command: ConnectivityCommand) async {
+    _ = await connectivity.send(command)
+  }
 
-    Task { @MainActor in
-      if let recordCommand {
-        recordCommand ? startRecording() : stopRecording()
-        return
+  private func process(chunk: MotionChunk) async {
+    if soundOn {
+      player.playSystemSound()
+    }
+
+    var motionData = MotionData(
+      label: nil,
+      device: Device.current.name,
+      timestamp: chunk.timestamp,
+      data: chunk.samples)
+    motionData.label =
+      await classifier.predict(motion: motionData, mode: configuration.defaultMode)?.label
+    currentRecording?.data.append(motionData)
+  }
+
+  private func startListeningToConnectivity() {
+    connectivityTask?.cancel()
+    connectivityTask = Task { [weak self] in
+      guard let self else { return }
+      let stream = await connectivity.incomingCommands()
+      for await command in stream {
+        if Task.isCancelled { break }
+        await handle(command: command)
       }
+    }
+  }
 
-      guard let motionPayload else { return }
-      let motion = MotionData.decode(motionPayload)
+  private func handle(command: ConnectivityCommand) async {
+    switch command {
+    case .record(let shouldRecord):
+      shouldRecord ? startRecording() : stopRecording()
+
+    case .motion(let payload):
+      guard let motion = try? MotionData.decode(payload) else { return }
       if currentRecording == nil {
         currentRecording = Motion(
           id: UUID(),

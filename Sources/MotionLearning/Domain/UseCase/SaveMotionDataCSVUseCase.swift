@@ -6,7 +6,7 @@
 //
 
 import Foundation
-import MotionRecorder
+import Motion
 
 struct SaveMotionDataCSVUseCase {
   let motionData: MotionData
@@ -25,10 +25,8 @@ struct SaveMotionDataCSVUseCase {
 
     do {
       try csvText.write(to: fileURL, atomically: true, encoding: .utf8)
-      print("Successfully saved to \(fileURL.path)")
       return fileURL
     } catch {
-      print("Failed to create file: \(error.localizedDescription)")
       return nil
     }
   }

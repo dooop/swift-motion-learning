@@ -7,30 +7,35 @@
 
 import Foundation
 
-public struct PredictionMode: Hashable, Sendable, Identifiable {
-  public let id: String
-  public let title: String
-
-  public init(id: String, title: String) {
-    self.id = id
-    self.title = title
-  }
-}
-
-public struct MotionLabelOption: Hashable, Sendable {
-  public let value: Int
-  public let storedLabel: String
-  public let displayName: String
-
-  public init(value: Int, storedLabel: String, displayName: String) {
-    self.value = value
-    self.storedLabel = storedLabel
-    self.displayName = displayName
-  }
-}
-
 public struct MotionLearningConfiguration {
-  public struct Classifier {
+  public struct Recording: Sendable {
+    public let sampleInterval: TimeInterval
+    public let windowDuration: TimeInterval
+    public let soundOnByDefault: Bool
+    public let syncWatchByDefault: Bool
+
+    public init(
+      sampleInterval: TimeInterval = 0.02,
+      windowDuration: TimeInterval = 1.0,
+      soundOnByDefault: Bool = false,
+      syncWatchByDefault: Bool = false
+    ) {
+      self.sampleInterval = sampleInterval
+      self.windowDuration = windowDuration
+      self.soundOnByDefault = soundOnByDefault
+      self.syncWatchByDefault = syncWatchByDefault
+    }
+  }
+
+  public struct Storage: Sendable {
+    public let inMemoryOnly: Bool
+
+    public init(inMemoryOnly: Bool = false) {
+      self.inMemoryOnly = inMemoryOnly
+    }
+  }
+
+  public struct Classifier: @unchecked Sendable {
     public let probabilityThreshold: Double
     public let modelResourceNameByModeID: [String: String]
     public let modelBundle: Bundle
@@ -50,7 +55,60 @@ public struct MotionLearningConfiguration {
     }
   }
 
-  public struct Marker {
+  public struct Prediction: @unchecked Sendable {
+    public let modes: [PredictionMode]
+    public let defaultModeID: String?
+    public let classifier: Classifier
+
+    public init(
+      modes: [PredictionMode] = [
+        PredictionMode(id: "activity", title: "Activity"),
+        PredictionMode(id: "events", title: "Events"),
+      ],
+      defaultModeID: String? = nil,
+      classifier: Classifier = .defaultValue()
+    ) {
+      self.modes = modes
+      self.defaultModeID = defaultModeID
+      self.classifier = classifier
+    }
+  }
+
+  public struct UI: Sendable {
+    public let screenTitle: String
+    public let tabTitle: String
+    public let tabSystemImage: String
+    public let historyTitle: String
+    public let shareTitle: String
+    public let predictionPickerTitle: String
+    public let predictButtonTitle: String
+    public let allLabelsTitle: String
+    public let copiedSessionSuffix: String
+
+    public init(
+      screenTitle: String = "Recording",
+      tabTitle: String = "Recording",
+      tabSystemImage: String = "waveform.path.ecg",
+      historyTitle: String = "History",
+      shareTitle: String = "Share motion",
+      predictionPickerTitle: String = "Prediction",
+      predictButtonTitle: String = "Predict",
+      allLabelsTitle: String = "All Labels",
+      copiedSessionSuffix: String = "Copy"
+    ) {
+      self.screenTitle = screenTitle
+      self.tabTitle = tabTitle
+      self.tabSystemImage = tabSystemImage
+      self.historyTitle = historyTitle
+      self.shareTitle = shareTitle
+      self.predictionPickerTitle = predictionPickerTitle
+      self.predictButtonTitle = predictButtonTitle
+      self.allLabelsTitle = allLabelsTitle
+      self.copiedSessionSuffix = copiedSessionSuffix
+    }
+  }
+
+  public struct Marker: Sendable {
     public let sectionTitle: String
     public let emptyStateText: String
     public let markerTitle: String
@@ -75,49 +133,25 @@ public struct MotionLearningConfiguration {
     }
   }
 
-  public let screenTitle: String
-  public let tabTitle: String
-  public let tabSystemImage: String
-  public let historyTitle: String
-  public let shareTitle: String
-  public let predictionPickerTitle: String
-  public let predictButtonTitle: String
-  public let allLabelsTitle: String
-  public let copiedSessionSuffix: String
-  public let predictionModes: [PredictionMode]
-  public let classifier: Classifier
+  public let recording: Recording
+  public let storage: Storage
+  public let prediction: Prediction
+  public let ui: UI
   public let labelOptions: [MotionLabelOption]
   public let marker: Marker
 
   public init(
-    screenTitle: String = "Recording",
-    tabTitle: String = "Recording",
-    tabSystemImage: String = "waveform.path.ecg",
-    historyTitle: String = "History",
-    shareTitle: String = "Share motion",
-    predictionPickerTitle: String = "Prediction",
-    predictButtonTitle: String = "Predict",
-    allLabelsTitle: String = "All Labels",
-    copiedSessionSuffix: String = "Copy",
-    predictionModes: [PredictionMode] = [
-      PredictionMode(id: "activity", title: "Activity"),
-      PredictionMode(id: "events", title: "Events"),
-    ],
-    classifier: Classifier? = nil,
+    recording: Recording = Recording(),
+    storage: Storage = Storage(),
+    prediction: Prediction = Prediction(),
+    ui: UI = UI(),
     labelOptions: [MotionLabelOption] = MotionLearningConfiguration.defaultLabelOptions,
     marker: Marker = Marker()
   ) {
-    self.screenTitle = screenTitle
-    self.tabTitle = tabTitle
-    self.tabSystemImage = tabSystemImage
-    self.historyTitle = historyTitle
-    self.shareTitle = shareTitle
-    self.predictionPickerTitle = predictionPickerTitle
-    self.predictButtonTitle = predictButtonTitle
-    self.allLabelsTitle = allLabelsTitle
-    self.copiedSessionSuffix = copiedSessionSuffix
-    self.predictionModes = predictionModes
-    self.classifier = classifier ?? Classifier.defaultValue()
+    self.recording = recording
+    self.storage = storage
+    self.prediction = prediction
+    self.ui = ui
     self.labelOptions = labelOptions.sorted(by: { $0.value < $1.value })
     self.marker = marker
   }
@@ -131,8 +165,57 @@ public struct MotionLearningConfiguration {
 }
 
 extension MotionLearningConfiguration {
+  var classifier: Classifier {
+    prediction.classifier
+  }
+
+  var screenTitle: String {
+    ui.screenTitle
+  }
+
+  var tabTitle: String {
+    ui.tabTitle
+  }
+
+  var tabSystemImage: String {
+    ui.tabSystemImage
+  }
+
+  var historyTitle: String {
+    ui.historyTitle
+  }
+
+  var shareTitle: String {
+    ui.shareTitle
+  }
+
+  var predictionPickerTitle: String {
+    ui.predictionPickerTitle
+  }
+
+  var predictButtonTitle: String {
+    ui.predictButtonTitle
+  }
+
+  var allLabelsTitle: String {
+    ui.allLabelsTitle
+  }
+
+  var copiedSessionSuffix: String {
+    ui.copiedSessionSuffix
+  }
+
+  var predictionModes: [PredictionMode] {
+    prediction.modes
+  }
+
   var defaultMode: PredictionMode {
-    predictionModes.first ?? PredictionMode(id: "default", title: "Default")
+    if let id = prediction.defaultModeID,
+      let mode = prediction.modes.first(where: { $0.id == id })
+    {
+      return mode
+    }
+    return prediction.modes.first ?? PredictionMode(id: "default", title: "Default")
   }
 
   var labelValueRange: ClosedRange<Int> {

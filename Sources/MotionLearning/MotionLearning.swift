@@ -16,10 +16,11 @@ public struct MotionLearning: View {
   }
 
   public var body: some View {
-    NavigationView {
+    NavigationStack {
       MotionRecordingView()
         .navigationTitle(viewModel.configuration.screenTitle)
-    }.tabItem {
+    }
+    .tabItem {
       Image(systemName: viewModel.configuration.tabSystemImage)
       Text(viewModel.configuration.tabTitle)
     }

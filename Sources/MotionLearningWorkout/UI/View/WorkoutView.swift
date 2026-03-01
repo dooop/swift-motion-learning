@@ -6,7 +6,6 @@
 //
 
 import SwiftUI
-import WatchConnectivity
 
 struct WorkoutView: View {
   @ObservedObject var viewModel: WorkoutViewModel

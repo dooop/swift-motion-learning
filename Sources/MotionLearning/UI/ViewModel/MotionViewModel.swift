@@ -7,16 +7,17 @@
 
 import Combine
 import Foundation
-import MotionRecorder
+import Motion
 
 @MainActor
-class MotionViewModel: ObservableObject {
-
+final class MotionViewModel: ObservableObject {
   let configuration: MotionLearningConfiguration
-  private let motionService = MotionService.shared
+  private let motionService: MotionService
 
   @Published var recording = false
   @Published var soundOn = false
+  @Published var syncWatch = false
+  @Published var connectivityAvailable = false
   @Published var currentRecording: Motion?
   @Published var motions: [Motion] = []
   @Published var motionsStart = Date.now.addingTimeInterval(-(60 * 60 * 24)) {
@@ -26,32 +27,64 @@ class MotionViewModel: ObservableObject {
     didSet { fetchMotions() }
   }
 
-  init(configuration: MotionLearningConfiguration = MotionLearningConfiguration()) {
+  init(
+    configuration: MotionLearningConfiguration = MotionLearningConfiguration(),
+    service: MotionService? = nil
+  ) {
     self.configuration = configuration
-    motionService.configure(configuration)
+    self.motionService = service ?? MotionService(configuration: configuration)
+    self.syncWatch = configuration.recording.syncWatchByDefault
+    self.soundOn = configuration.recording.soundOnByDefault
+
     motionService.$recording.assign(to: &$recording)
     motionService.$soundOn.assign(to: &$soundOn)
     motionService.$currentRecording.assign(to: &$currentRecording)
+
+    Task { [weak self] in
+      guard let self else { return }
+      connectivityAvailable = await motionService.connectivityAvailable
+    }
   }
 
   func startRecording() {
     motionService.startRecording()
+    if syncWatch && connectivityAvailable {
+      Task {
+        await motionService.sendConnectivityCommand(.record(true))
+      }
+    }
   }
 
   func stopRecording() {
     motionService.stopRecording()
+    if syncWatch && connectivityAvailable {
+      Task {
+        await motionService.sendConnectivityCommand(.record(false))
+      }
+    }
   }
 
   func fetchMotions() {
-    motions = motionService.fetchMotions(from: motionsStart, to: motionsEnd)
+    Task { [weak self] in
+      guard let self else { return }
+      motions = await motionService.fetchMotions(from: motionsStart, to: motionsEnd)
+    }
   }
 
   func saveMotion(_ motion: Motion) {
-    motionService.saveMotion(motion)
+    Task { [weak self] in
+      guard let self else { return }
+      await motionService.saveMotion(motion)
+      motions = await motionService.fetchMotions(from: motionsStart, to: motionsEnd)
+    }
   }
 
   func deleteMotion(_ motion: Motion) {
-    motionService.deleteMotion(motion)
+    Task { [weak self] in
+      guard let self else { return }
+      await motionService.deleteMotion(motion)
+      motions = await motionService.fetchMotions(from: motionsStart, to: motionsEnd)
+    }
   }
 
   func shareMotion(_ motion: Motion) -> [URL] {
@@ -66,10 +99,10 @@ class MotionViewModel: ObservableObject {
   }
 
   func turnSoundOn(_ on: Bool) {
-    TurnSoundOnUseCase().execute(on)
+    TurnSoundOnUseCase(service: motionService).execute(on)
   }
 
-  func predictMotion(_ motion: Motion, mode: PredictionMode) -> Motion {
-    return motionService.predictMotion(motion, mode: mode)
+  func predictMotion(_ motion: Motion, mode: PredictionMode) async -> Motion {
+    await motionService.predictMotion(motion, mode: mode)
   }
 }

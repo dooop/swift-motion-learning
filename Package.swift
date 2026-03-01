@@ -5,7 +5,7 @@ let package = Package(
   name: "swift-motion-learning",
   defaultLocalization: "en",
   platforms: [
-    .iOS(.v18), .watchOS(.v11),
+    .macOS(.v15), .iOS(.v18), .watchOS(.v11),
   ],
   products: [
     .library(
@@ -13,28 +13,28 @@ let package = Package(
       targets: ["MotionLearning"]
     ),
     .library(
-      name: "MotionRecorder",
-      targets: ["MotionRecorder"]
+      name: "Motion",
+      targets: ["Motion"]
     ),
     .library(
-      name: "MotionWorkout",
-      targets: ["MotionWorkout"]
+      name: "MotionLearningWorkout",
+      targets: ["MotionLearningWorkout"]
     ),
   ],
   dependencies: [],
   targets: [
     .target(
       name: "MotionLearning",
-      dependencies: ["MotionRecorder"],
-      resources: [.process("UI/Resources"), .process("Data/Repository/CoreML")]
+      dependencies: ["Motion"],
+      resources: [.process("UI/Resources")]
     ),
     .target(
-      name: "MotionRecorder",
+      name: "Motion",
       dependencies: []
     ),
     .target(
-      name: "MotionWorkout",
-      dependencies: ["MotionRecorder"],
+      name: "MotionLearningWorkout",
+      dependencies: ["Motion"]
     ),
   ]
 )
