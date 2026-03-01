@@ -13,7 +13,7 @@ struct MotionSessionChartView: View {
   let compact: Bool
   private let windowSeconds: Double = MotionRecorder.windowDurationSeconds
   @EnvironmentObject private var viewModel: MotionViewModel
-  @State private var detectedPushes: [Date] = []
+  @State private var detectedMarkers: [Date] = []
   @State private var draggingIndex: Int? = nil
   @State private var xDomain: ClosedRange<Date>? = nil
   @State private var lastMagnification: CGFloat = 1.0
@@ -31,8 +31,8 @@ struct MotionSessionChartView: View {
               GeometryReader { (geometry: GeometryProxy) in
                 let frame: CGRect = geometry[plotFrame]
                 ZStack {
-                  ForEach(detectedPushes.indices, id: \.self) { (index: Int) in
-                    let date: Date = detectedPushes[index]
+                  ForEach(detectedMarkers.indices, id: \.self) { (index: Int) in
+                    let date: Date = detectedMarkers[index]
                     if let xPos: CGFloat = proxy.position(forX: date) {
                       let handleWidth: CGFloat = 6
                       Rectangle()
@@ -50,13 +50,15 @@ struct MotionSessionChartView: View {
                               if let newDate: Date = proxy.value(atX: localX) {
                                 let bounds = sessionBounds
                                 let clamped: Date = max(bounds.start, min(newDate, bounds.end))
-                                detectedPushes[index] = clamped
-                                detectedPushes.sort()
+                                detectedMarkers[index] = clamped
+                                detectedMarkers.sort()
                               }
                             }
                             .onEnded { _ in draggingIndex = nil }
                         )
-                        .accessibilityLabel("Push marker \(index + 1)")
+                        .accessibilityLabel(
+                          "\(viewModel.configuration.marker.markerAccessibilityTitle) \(index + 1)"
+                        )
                         .accessibilityAddTraits(.isButton)
                     }
                   }
@@ -94,15 +96,15 @@ struct MotionSessionChartView: View {
                       } else {
                         let localX: CGFloat = value.location.x - frame.origin.x
                         guard let date: Date = proxy.value(atX: localX) else { return }
-                        if detectedPushes.isEmpty {
-                          detectedPushes = [date]
+                        if detectedMarkers.isEmpty {
+                          detectedMarkers = [date]
                         } else {
-                          let idx: Int = draggingIndex ?? nearestPushIndex(to: date)
+                          let idx: Int = draggingIndex ?? nearestMarkerIndex(to: date)
                           draggingIndex = idx
                           let bounds = sessionBounds
                           let clamped: Date = max(bounds.start, min(date, bounds.end))
-                          detectedPushes[idx] = clamped
-                          detectedPushes.sort()
+                          detectedMarkers[idx] = clamped
+                          detectedMarkers.sort()
                         }
                       }
                     }
@@ -152,46 +154,47 @@ struct MotionSessionChartView: View {
             }
           }
 
-        Section("Detected pushes") {
-          if detectedPushes.isEmpty {
-            Text("No pushes marked. Drag in the chart to add/move markers.")
+        Section(viewModel.configuration.marker.sectionTitle) {
+          if detectedMarkers.isEmpty {
+            Text(viewModel.configuration.marker.emptyStateText)
               .font(.footnote)
               .foregroundColor(.secondary)
           } else {
-            ForEach(detectedPushes.indices, id: \.self) { i in
+            ForEach(detectedMarkers.indices, id: \.self) { i in
               HStack {
-                Text("Push \(i + 1)")
+                Text("\(viewModel.configuration.marker.markerListItemTitle) \(i + 1)")
                 Spacer()
-                Text(detectedPushes[i].formatted(date: .omitted, time: .standard))
+                Text(detectedMarkers[i].formatted(date: .omitted, time: .standard))
                   .foregroundColor(.secondary)
               }
             }
-            .onDelete { idx in detectedPushes.remove(atOffsets: idx) }
+            .onDelete { idx in detectedMarkers.remove(atOffsets: idx) }
           }
 
           let startEnd = sessionBounds
           Button("Add", systemImage: "plus") {
             let mid = startEnd.start.addingTimeInterval(startEnd.duration / 2)
-            detectedPushes.append(mid)
-            detectedPushes.sort()
+            detectedMarkers.append(mid)
+            detectedMarkers.sort()
           }
         }
 
-        Button("Save copy", systemImage: "square.and.arrow.down") {
-          let sanitized = relabelWindows(by: detectedPushes)
+        Button(viewModel.configuration.marker.saveCopyTitle, systemImage: "square.and.arrow.down") {
+          let sanitized = relabelWindows(by: detectedMarkers)
           let copy = Motion(
-            id: UUID(), timestamp: motion.timestamp, title: "\(motion.title ?? "Untitled") - Copy",
+            id: UUID(),
+            timestamp: motion.timestamp,
+            title: "\(motion.title ?? "Untitled") - \(viewModel.configuration.copiedSessionSuffix)",
             data: sanitized)
           viewModel.saveMotion(copy)
-        }
+        }.hidden()  // TODO: fix save copy button
       }
     }
   }
 
   var chart: some View {
     Chart {
-      // Dynamic push bars spanning the entire window containing each push
-      ForEach(pushWindows, id: \.self) { (range: ClosedRange<Date>) in
+      ForEach(markerWindows, id: \.self) { (range: ClosedRange<Date>) in
         RectangleMark(
           xStart: .value("Window Start", range.lowerBound as Date),
           xEnd: .value("Window End", range.upperBound as Date),
@@ -201,7 +204,6 @@ struct MotionSessionChartView: View {
         .foregroundStyle(Color.red.opacity(0.08))
       }
 
-      // Three separate series for X, Y, Z
       ForEach(seriesPoints, id: \.id) { (p: SeriesPoint) in
         LineMark(
           x: .value("Time", p.date as Date),
@@ -211,19 +213,17 @@ struct MotionSessionChartView: View {
         .interpolationMethod(.linear)
       }
 
-      // Optional window boundaries
       ForEach(windowBoundaries, id: \.self) { (date: Date) in
         RuleMark(x: .value("Window", date))
           .foregroundStyle(Color.gray.opacity(0.15))
       }
 
-      // Push markers
-      ForEach(detectedPushes, id: \.self) { (date: Date) in
-        RuleMark(x: .value("Push", date))
+      ForEach(detectedMarkers, id: \.self) { (date: Date) in
+        RuleMark(x: .value(viewModel.configuration.marker.markerTitle, date))
           .lineStyle(StrokeStyle(lineWidth: 2, dash: [6]))
           .foregroundStyle(.red)
           .annotation(position: .top, alignment: .center) {
-            Text("Push")
+            Text(viewModel.configuration.marker.markerTitle)
               .font(.caption2)
               .padding(2)
               .background(Color.red.opacity(0.1))
@@ -237,7 +237,7 @@ struct MotionSessionChartView: View {
     .chartYScale(domain: yDomain)
     .chartLegend(position: .automatic)
     .onAppear {
-      if detectedPushes.isEmpty { detectedPushes = initialPushesFromLabels() }
+      if detectedMarkers.isEmpty { detectedMarkers = initialMarkersFromLabels() }
       if xDomain == nil { xDomain = sessionBounds.start...sessionBounds.end }
     }
   }
@@ -327,11 +327,11 @@ extension MotionSessionChartView {
     return pts
   }
 
-  fileprivate func nearestPushIndex(to date: Date) -> Int {
-    guard !detectedPushes.isEmpty else { return 0 }
+  fileprivate func nearestMarkerIndex(to date: Date) -> Int {
+    guard !detectedMarkers.isEmpty else { return 0 }
     var best = 0
     var bestDelta = TimeInterval.greatestFiniteMagnitude
-    for (i, d) in detectedPushes.enumerated() {
+    for (i, d) in detectedMarkers.enumerated() {
       let delta = abs(d.timeIntervalSince(date))
       if delta < bestDelta {
         bestDelta = delta
@@ -341,31 +341,29 @@ extension MotionSessionChartView {
     return best
   }
 
-  fileprivate func initialPushesFromLabels() -> [Date] {
-    var pushes: [Date] = []
+  fileprivate func initialMarkersFromLabels() -> [Date] {
+    var markers: [Date] = []
     for window in motion.data {
-      guard let label = window.label, let count = Int(label), count > 0 else { continue }
+      let count = viewModel.configuration.markerCount(forStoredLabel: window.label)
+      guard count > 0 else { continue }
       let start = window.timestamp
-      switch count {
-      case 1: pushes.append(start.addingTimeInterval(windowSeconds * 0.5))
-      default:
-        pushes.append(start.addingTimeInterval(windowSeconds * (1.0 / 3.0)))
-        pushes.append(start.addingTimeInterval(windowSeconds * (2.0 / 3.0)))
+      let spacing = windowSeconds / Double(count + 1)
+      for index in 1...count {
+        markers.append(start.addingTimeInterval(spacing * Double(index)))
       }
     }
-    return pushes.sorted()
+    return markers.sorted()
   }
 
-  fileprivate func relabelWindows(by pushes: [Date]) -> [MotionData] {
+  fileprivate func relabelWindows(by markers: [Date]) -> [MotionData] {
     let bounds = sessionBounds
-    let clamped = pushes.filter { $0 >= bounds.start && $0 <= bounds.end }.sorted()
+    let clamped = markers.filter { $0 >= bounds.start && $0 <= bounds.end }.sorted()
     var labeled = motion.data
     for (i, window) in labeled.enumerated() {
       let start = window.timestamp
       let end = start.addingTimeInterval(windowSeconds)
       let count = clamped.filter { $0 >= start && $0 < end }.count
-      let label: String = (count <= 0) ? "0" : (count == 1 ? "1" : "2")
-      labeled[i].label = label
+      labeled[i].label = viewModel.configuration.storedLabel(forMarkerCount: count)
     }
     return labeled
   }
@@ -379,10 +377,10 @@ extension MotionSessionChartView {
     return nil
   }
 
-  fileprivate var pushWindows: [ClosedRange<Date>] {
+  fileprivate var markerWindows: [ClosedRange<Date>] {
     let bounds = sessionBounds
     return
-      detectedPushes
+      detectedMarkers
       .filter { $0 >= bounds.start && $0 <= bounds.end }
       .compactMap { windowRange(containing: $0) }
   }

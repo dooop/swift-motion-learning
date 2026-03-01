@@ -64,12 +64,12 @@ struct MotionRecordingView: View {
       content: {
         NavigationView {
           MotionHistoryView()
-            .navigationTitle("History")
+            .navigationTitle(viewModel.configuration.historyTitle)
         }
       }
     )
     .toolbar {
-      ToolbarItem {
+      ToolbarItem(placement: .topBarLeading) {
         Button(action: {
           showHistory = true
         }) {
@@ -77,19 +77,19 @@ struct MotionRecordingView: View {
         }
       }
       if viewModel.recording {
-        ToolbarItem {
+        ToolbarItem(placement: .topBarTrailing) {
           ProgressView()
         }
       }
       if let motion = viewModel.currentRecording {
-        ToolbarItem {
+        ToolbarItem(placement: .topBarTrailing) {
           Button(action: {
             viewModel.saveMotion(motion)
           }) {
             Image(systemName: "square.and.arrow.down")
           }
         }
-        ToolbarItem {
+        ToolbarItem(placement: .topBarTrailing) {
           NavigationLink(
             destination: MotionView(
               motion: motion,

@@ -1,6 +1,6 @@
 # swift-motion-learning
 
-`swift-motion-learning` is a Swift Package for skating motion capture and analysis. It provides:
+`swift-motion-learning` is a Swift Package for generic motion capture and analysis. It provides:
 
 - `MotionRecorder`: reusable Core Motion capture + watch connectivity primitives
 - `MotionLearning`: iOS-oriented recording, prediction, history, relabeling, and export UI
@@ -22,14 +22,15 @@ High-level SwiftUI experience backed by Core Data and Core ML.
 Current behavior:
 
 - Records device motion at 50 Hz in 1-second windows
-- Runs on-device prediction using `SkateClassifier.mlmodel`
+- Runs on-device prediction using configurable Core ML model resources per prediction mode
+  (no built-in model mapping is hardcoded; provide your own)
 - Stores sessions in Core Data (`MotionModel.xcdatamodel`)
 - Shows recording history (date-range filtered)
 - Supports session editing:
   - title editing
-  - per-window label editing (`-1...2`)
+  - per-window label editing (configurable label options)
   - batch "all labels" editing
-  - chart-based push marker editing with relabel save-copy workflow
+  - chart-based marker editing with relabel save-copy workflow
 - Exports windows to CSV and shares via system share sheet (iOS)
 - Optional watch sync commands/messages through `WatchConnectivityService`
 - Optional sound feedback during recording
@@ -47,7 +48,7 @@ Reusable low-level components:
 
 Watch-focused SwiftUI flow:
 
-- Starts/stops `HKWorkoutSession` (`.skatingSports`, outdoor)
+- Starts/stops `HKWorkoutSession` with configurable `activityType` and `locationType`
 - Records motion windows via `MotionRecorder`
 - Optional iPhone command sync (start/stop)
 - Sends recorded windows back to iPhone through WatchConnectivity
@@ -64,7 +65,36 @@ import SwiftUI
 
 struct ContentView: View {
     var body: some View {
-        MotionLearning()
+        MotionLearning(
+            configuration: MotionLearningConfiguration(
+                screenTitle: "Skate Detection",
+                tabTitle: "Skate",
+                tabSystemImage: "figure.skating",
+                predictionModes: [
+                    PredictionMode(id: "ride", title: "Ride"),
+                    PredictionMode(id: "push", title: "Pushes")
+                ],
+                classifier: .init(
+                    modelResourceNameByModeID: [
+                        "ride": "RideClassifier",
+                        "push": "PushClassifier"
+                    ],
+                    modelBundle: .main
+                ),
+                labelOptions: [
+                    .init(value: 0, storedLabel: "0", displayName: "No push"),
+                    .init(value: 1, storedLabel: "1", displayName: "Single push"),
+                    .init(value: 2, storedLabel: "2", displayName: "Double push")
+                ],
+                marker: .init(
+                    sectionTitle: "Detected pushes",
+                    emptyStateText: "No pushes marked yet.",
+                    markerTitle: "Push",
+                    markerListItemTitle: "Push",
+                    markerAccessibilityTitle: "Push marker"
+                )
+            )
+        )
     }
 }
 ```
@@ -74,10 +104,16 @@ struct ContentView: View {
 ```swift
 import MotionWorkout
 import SwiftUI
+import HealthKit
 
 struct WatchContentView: View {
     var body: some View {
-        MotionWorkout()
+        MotionWorkout(
+            configuration: MotionWorkoutConfiguration(
+                activityType: .other,
+                locationType: .outdoor
+            )
+        )
     }
 }
 ```
@@ -87,20 +123,6 @@ struct WatchContentView: View {
 ```swift
 import MotionRecorder
 ```
-
-## Data and Labels
-
-Each `MotionData` window contains:
-
-- `AccelerationX`, `AccelerationY`, `AccelerationZ`
-- `RotationX`, `RotationY`, `RotationZ`
-
-Label mapping (`String.motionDescription`):
-
-- `-1` = Not Skating
-- `0` = Skating
-- `1` = Single Push
-- `2` = Double Push
 
 ## Host App Configuration
 
@@ -117,12 +139,6 @@ Package target resources currently include:
 
 - `Sources/MotionLearning/UI/Resources`
 - `Sources/MotionLearning/Data/Repository/CoreML`
-
-## Known Limitations
-
-- `MotionClassifier` loads `SkateClassifier` from `Bundle.main`; package resources are usually in `Bundle.module`.
-- The package declares watchOS support globally, but `MotionLearning` includes iOS-only APIs (`UIApplication`, `UIViewControllerRepresentable`) and is not fully platform-guarded.
-- No automated test target is currently included.
 
 ## Repository Layout
 

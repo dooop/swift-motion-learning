@@ -12,6 +12,7 @@ import MotionRecorder
 @MainActor
 class MotionViewModel: ObservableObject {
 
+  let configuration: MotionLearningConfiguration
   private let motionService = MotionService.shared
 
   @Published var recording = false
@@ -25,7 +26,9 @@ class MotionViewModel: ObservableObject {
     didSet { fetchMotions() }
   }
 
-  init() {
+  init(configuration: MotionLearningConfiguration = MotionLearningConfiguration()) {
+    self.configuration = configuration
+    motionService.configure(configuration)
     motionService.$recording.assign(to: &$recording)
     motionService.$soundOn.assign(to: &$soundOn)
     motionService.$currentRecording.assign(to: &$currentRecording)
@@ -66,7 +69,7 @@ class MotionViewModel: ObservableObject {
     TurnSoundOnUseCase().execute(on)
   }
 
-  func predictMotion(_ motion: Motion, mode: Prediction.Mode) -> Motion {
+  func predictMotion(_ motion: Motion, mode: PredictionMode) -> Motion {
     return motionService.predictMotion(motion, mode: mode)
   }
 }

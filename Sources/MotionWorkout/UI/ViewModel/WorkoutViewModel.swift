@@ -11,7 +11,7 @@ import MotionRecorder
 @MainActor
 class WorkoutViewModel: ObservableObject {
 
-  private let workout = Workout()
+  private let workout: Workout
   private let connectivityManager = WatchConnectivityService.shared
 
   @Published var recording = false
@@ -19,7 +19,8 @@ class WorkoutViewModel: ObservableObject {
   @Published var connectivity = false
   @Published var syncing = false
 
-  init() {
+  init(configuration: MotionWorkoutConfiguration = MotionWorkoutConfiguration()) {
+    self.workout = Workout(configuration: configuration)
     workout.$recording.assign(to: &$recording)
     workout.$motion.assign(to: &$motion)
     connectivityManager.delegate = self

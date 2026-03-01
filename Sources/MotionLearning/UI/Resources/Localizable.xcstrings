@@ -17,6 +17,26 @@
         }
       }
     },
+    "%@ %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ %2$@"
+          }
+        }
+      }
+    },
+    "%@ %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ %2$lld"
+          }
+        }
+      }
+    },
     "Acceleration" : {
 
     },
@@ -41,9 +61,6 @@
     "Add" : {
 
     },
-    "All Labels %@" : {
-
-    },
     "Axis" : {
 
     },
@@ -54,9 +71,6 @@
 
     },
     "Delete Recording" : {
-
-    },
-    "Detected pushes" : {
 
     },
     "Device: %@" : {
@@ -109,25 +123,10 @@
     "Min" : {
 
     },
-    "No pushes marked. Drag in the chart to add/move markers." : {
-
-    },
     "Predict" : {
 
     },
     "Prediction" : {
-
-    },
-    "Push" : {
-
-    },
-    "Push %lld" : {
-
-    },
-    "Push marker %lld" : {
-
-    },
-    "Pushes" : {
 
     },
     "Recording" : {
@@ -155,9 +154,6 @@
 
     },
     "Save copy" : {
-
-    },
-    "Skating" : {
 
     },
     "Time" : {

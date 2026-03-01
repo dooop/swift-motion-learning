@@ -38,7 +38,7 @@ struct WorkoutRecordingView: View {
       if viewModel.motion != nil {
         ToolbarItem(placement: .confirmationAction) {
           NavigationLink(destination: WorkoutView(viewModel: viewModel)) {
-            Image(systemName: "figure.skating")
+            Image(systemName: "chart.xyaxis.line")
           }
         }
       }

@@ -17,6 +17,8 @@ class MotionService {
     connectivity.delegate = self
   }
 
+  private(set) var configuration = MotionLearningConfiguration()
+
   private lazy var recorder: MotionRecorder = {
     let recorder = MotionRecorder(self)
     recorder.$recording.assign(to: &$recording)
@@ -32,7 +34,7 @@ class MotionService {
   }()
 
   private lazy var classifier: MotionClassifier = {
-    return MotionClassifier()
+    return MotionClassifier(configuration: configuration.classifier)
   }()
 
   private lazy var connectivity: WatchConnectivityService = {
@@ -42,6 +44,11 @@ class MotionService {
   @Published var soundOn = false
   @Published private(set) var recording = false
   @Published private(set) var currentRecording: Motion?
+
+  func configure(_ configuration: MotionLearningConfiguration) {
+    self.configuration = configuration
+    classifier.updateConfiguration(configuration.classifier)
+  }
 
   func startRecording() {
     guard !recording else { return }
@@ -78,7 +85,7 @@ class MotionService {
     }
   }
 
-  func predictMotion(_ motion: Motion, mode: Prediction.Mode) -> Motion {
+  func predictMotion(_ motion: Motion, mode: PredictionMode) -> Motion {
     var new = motion
     for (index, data) in motion.data.enumerated() {
       let prediction = classifier.predict(motion: data, mode: mode)
@@ -111,7 +118,8 @@ extension MotionService: MotionRecorderDelegate {
         device: Device.current.name,
         timestamp: Date(),
         data: sensorData)
-      motionData.label = classifier.predict(motion: motionData)?.label
+      motionData.label =
+        classifier.predict(motion: motionData, mode: configuration.defaultMode)?.label
       currentRecording?.data.append(motionData)
     }
   }

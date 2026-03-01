@@ -9,17 +9,19 @@ import SwiftUI
 
 @MainActor
 public struct MotionLearning: View {
-  @StateObject private var viewModel = MotionViewModel()
+  @StateObject private var viewModel: MotionViewModel
 
-  public init() {}
+  public init(configuration: MotionLearningConfiguration = MotionLearningConfiguration()) {
+    _viewModel = StateObject(wrappedValue: MotionViewModel(configuration: configuration))
+  }
 
   public var body: some View {
     NavigationView {
       MotionRecordingView()
-        .navigationTitle("Recording")
+        .navigationTitle(viewModel.configuration.screenTitle)
     }.tabItem {
-      Image(systemName: "figure.skating")
-      Text("Recording")
+      Image(systemName: viewModel.configuration.tabSystemImage)
+      Text(viewModel.configuration.tabTitle)
     }
     .environmentObject(viewModel)
   }

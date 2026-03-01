@@ -11,6 +11,8 @@ import MotionRecorder
 
 class Workout: ObservableObject {
 
+  private let configuration: MotionWorkoutConfiguration
+
   private var session: HKWorkoutSession?
   private var builder: HKLiveWorkoutBuilder?
 
@@ -27,16 +29,18 @@ class Workout: ObservableObject {
   @Published var motion: Motion?
   @Published private(set) var recording: Bool = false
 
+  init(configuration: MotionWorkoutConfiguration = MotionWorkoutConfiguration()) {
+    self.configuration = configuration
+  }
+
   func start() {
-    // If we have already started the workout, then do nothing.
     if session != nil {
       return
     }
 
-    // Configure the workout session.
     let workoutConfiguration = HKWorkoutConfiguration()
-    workoutConfiguration.activityType = .skatingSports
-    workoutConfiguration.locationType = .outdoor
+    workoutConfiguration.activityType = configuration.activityType
+    workoutConfiguration.locationType = configuration.locationType
 
     do {
       session = try HKWorkoutSession(healthStore: healthStore, configuration: workoutConfiguration)
@@ -49,7 +53,6 @@ class Workout: ObservableObject {
       healthStore: healthStore,
       workoutConfiguration: workoutConfiguration)
 
-    // Start the workout session and device motion updates.
     let start = Date()
     motion = Motion(id: UUID(), timestamp: start)
     motionRecorder.start()
@@ -62,12 +65,10 @@ class Workout: ObservableObject {
   }
 
   func stop() {
-    // If we have already stopped the workout, then do nothing.
     if session == nil {
       return
     }
 
-    // Stop the device motion updates and workout session.
     motionRecorder.stop()
     let end = Date()
     session?.stopActivity(with: end)
@@ -77,14 +78,12 @@ class Workout: ObservableObject {
         print("end live workout \(success)")
       })
 
-    // Clear the workout session.
     session = nil
   }
 }
 
 extension Workout: MotionRecorderDelegate {
   func motionDataRecorded(_ data: [CMDeviceMotion]) {
-    //DispatchQueue.main.async {
     let sensorData = data.map({
       MotionSensorData(
         id: UUID(),
@@ -102,6 +101,5 @@ extension Workout: MotionRecorderDelegate {
       timestamp: Date(),
       data: sensorData)
     self.motion?.data.append(motionData)
-    //}
   }
 }

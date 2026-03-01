@@ -14,9 +14,15 @@ struct MotionView: View {
   @State private var deleting = false
   @State private var filterWatch = false
   @State private var filterPhone = false
-  @State private var mode: Prediction.Mode = .skate
+  @State private var mode: PredictionMode
   @ObservedObject var viewModel: MotionViewModel
   @Environment(\.presentationMode) var presentationMode: Binding<PresentationMode>
+
+  init(motion: Motion, viewModel: MotionViewModel) {
+    _motion = State(initialValue: motion)
+    self.viewModel = viewModel
+    _mode = State(initialValue: viewModel.configuration.defaultMode)
+  }
 
   var body: some View {
     VStack {
@@ -37,13 +43,14 @@ struct MotionView: View {
           }
         }
         HStack {
-          Button("Predict") {
+          Button(viewModel.configuration.predictButtonTitle) {
             motion = viewModel.predictMotion(motion, mode: mode)
           }
           Spacer()
-          Picker("Prediction", selection: $mode) {
-            Text("Skating").tag(Prediction.Mode.skate)
-            Text("Pushes").tag(Prediction.Mode.push)
+          Picker(viewModel.configuration.predictionPickerTitle, selection: $mode) {
+            ForEach(viewModel.configuration.predictionModes) { configuredMode in
+              Text(configuredMode.title).tag(configuredMode)
+            }
           }
           #if os(iOS)
             .pickerStyle(.segmented)
@@ -51,30 +58,22 @@ struct MotionView: View {
         }
         let firstLabel = motion.data.first?.label
         let allFirstLabel = motion.data.allSatisfy({ $0.label == firstLabel })
-        var labels: String? =
-          allFirstLabel
-          ? "\(firstLabel ?? "") (\(firstLabel?.motionDescription ?? "unknown"))" : nil
+        var labels = allFirstLabel ? firstLabel : nil
 
         Stepper(
-          "All Labels \(labels ?? "different")",
+          "\(viewModel.configuration.allLabelsTitle) \(allLabelsDescription(for: labels) ?? "different")",
           value: Binding(
             get: {
-              let pushes = try? Int.init(labels ?? "", format: .number)
-              return pushes ?? -1
+              viewModel.configuration.value(forStoredLabel: labels)
             },
             set: { newValue in
-              labels = String(newValue)
+              labels = viewModel.configuration.storedLabel(forValue: newValue)
               for (index, _) in motion.data.enumerated() {
                 motion.data[index].label = labels
               }
             }
-          ), in: -1...2)
-        //                Toggle(isOn: $filterPhone) {
-        //                    Text("Filter Phone")
-        //                }
-        //                Toggle(isOn: $filterWatch) {
-        //                    Text("Filter Watch")
-        //                }
+          ), in: viewModel.configuration.labelValueRange)
+
         Text("Timestamp: \(motion.timestamp.formatted(date: .numeric, time: .standard))").font(
           .footnote)
         Text("ID: \(motion.id)").font(.footnote)
@@ -92,7 +91,9 @@ struct MotionView: View {
             HStack(alignment: .center) {
               let label = motion.data[index].label
               VStack(alignment: .leading) {
-                if let label, let description = label.motionDescription {
+                if let label,
+                  let description = viewModel.configuration.displayName(forStoredLabel: label)
+                {
                   Text("Label: \(label) (\(description))").font(.footnote).bold()
                 } else {
                   Text("Label:").font(.footnote).bold()
@@ -106,13 +107,13 @@ struct MotionView: View {
                 "",
                 value: Binding(
                   get: {
-                    let pushes = try? Int.init(label ?? "", format: .number)
-                    return pushes ?? -1
+                    viewModel.configuration.value(forStoredLabel: label)
                   },
                   set: { newValue in
-                    motion.data[index].label = String(newValue)
+                    motion.data[index].label = viewModel.configuration.storedLabel(
+                      forValue: newValue)
                   }
-                ), in: -1...2)
+                ), in: viewModel.configuration.labelValueRange)
             }.padding(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
           }
         }.onDelete(perform: delete)
@@ -142,12 +143,10 @@ struct MotionView: View {
         }
       }
     }
-    #if os(iOS)
-      .sheet(isPresented: $sharing) {
-        let urls = viewModel.shareMotion(motion)
-        ShareView(activityItems: urls, title: "Share motion")
-      }
-    #endif
+    .sheet(isPresented: $sharing) {
+      let urls = viewModel.shareMotion(motion)
+      ShareView(activityItems: urls, title: viewModel.configuration.shareTitle)
+    }
     .alert(isPresented: $deleting) {
       Alert(
         title: Text("Delete Recording"),
@@ -165,6 +164,14 @@ struct MotionView: View {
           })
       )
     }
+  }
+
+  private func allLabelsDescription(for storedLabel: String?) -> String? {
+    guard let storedLabel else { return nil }
+    if let displayName = viewModel.configuration.displayName(forStoredLabel: storedLabel) {
+      return "\(storedLabel) (\(displayName))"
+    }
+    return storedLabel
   }
 
   private func delete(at offsets: IndexSet) {

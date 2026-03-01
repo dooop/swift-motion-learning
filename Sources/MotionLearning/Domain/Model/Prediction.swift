@@ -8,10 +8,7 @@
 import Foundation
 
 struct Prediction: Sendable {
-  enum Mode: Sendable {
-    case skate, push
-  }
-  let mode: Mode
+  let mode: PredictionMode
   let label: String
   let probability: Double
 }

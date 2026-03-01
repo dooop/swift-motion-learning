@@ -10,109 +10,54 @@ import MotionRecorder
 
 class MotionClassifier {
 
-  private let probabilityThreshold = 0.7
+  private var configuration: MotionLearningConfiguration.Classifier
+  private var cachedModels: [String: MLModel] = [:]
 
-  private lazy var phoneSkateClassifier: SkateClassifier? = {
-    guard let modelUrl = Bundle.main.url(forResource: "SkateClassifier", withExtension: "mlmodelc")
-    else {
-      return nil
-    }
-    return try? SkateClassifier(contentsOf: modelUrl)
-  }()
+  init(configuration: MotionLearningConfiguration.Classifier = .defaultValue()) {
+    self.configuration = configuration
+  }
 
-  //    private lazy var phoneSkatePushClassifier: SkateClassifier? = {
-  //        guard let modelUrl = Bundle.main.url(forResource: "SkateClassifier", withExtension: "mlmodelc")else {
-  //            return nil
-  //        }
-  //        return try? SkateClassifier(contentsOf: modelUrl)
-  //    }()
-  //
-  //    private lazy var watchSkateClassifier: WatchSkateClassifier? = {
-  //        guard let modelUrl = Bundle.main.url(forResource: "WatchSkateClassifier", withExtension: "mlmodelc") else {
-  //            return nil
-  //        }
-  //        return try? WatchSkateClassifier(contentsOf: modelUrl)
-  //    }()
-  //
-  //    private lazy var watchSkatePushClassifier: WatchSkatePushClassifier? = {
-  //        guard let modelUrl = Bundle.main.url(forResource: "WatchSkatePushClassifier", withExtension: "mlmodelc")else {
-  //            return nil
-  //        }
-  //        return try? WatchSkatePushClassifier(contentsOf: modelUrl)
-  //    }()
+  func updateConfiguration(_ configuration: MotionLearningConfiguration.Classifier) {
+    self.configuration = configuration
+    cachedModels.removeAll()
+  }
 
-  func predict(motion: MotionData, mode: Prediction.Mode = .skate) -> Prediction? {
+  func predict(motion: MotionData, mode: PredictionMode) -> Prediction? {
     do {
+      guard let model = model(for: mode) else { return nil }
+
       let sensorData = motion.formatTimestamps()
-      let accelerationX = try MLMultiArray(sensorData.map({ $0.accelerationX }))
-      let accelerationY = try MLMultiArray(sensorData.map({ $0.accelerationY }))
-      let accelerationZ = try MLMultiArray(sensorData.map({ $0.accelerationZ }))
-      let rotationX = try MLMultiArray(sensorData.map({ $0.rotationX }))
-      let rotationY = try MLMultiArray(sensorData.map({ $0.rotationY }))
-      let rotationZ = try MLMultiArray(sensorData.map({ $0.rotationZ }))
-
       let stateIn = try MLMultiArray(shape: [400], dataType: .double)
-      var label: String?
-      var probability: Double?
+      let features: [String: MLFeatureValue] = [
+        "AccelerationX": MLFeatureValue(
+          multiArray: try makeMultiArray(sensorData.map(\.accelerationX))),
+        "AccelerationY": MLFeatureValue(
+          multiArray: try makeMultiArray(sensorData.map(\.accelerationY))),
+        "AccelerationZ": MLFeatureValue(
+          multiArray: try makeMultiArray(sensorData.map(\.accelerationZ))),
+        "RotationX": MLFeatureValue(multiArray: try makeMultiArray(sensorData.map(\.rotationX))),
+        "RotationY": MLFeatureValue(multiArray: try makeMultiArray(sensorData.map(\.rotationY))),
+        "RotationZ": MLFeatureValue(multiArray: try makeMultiArray(sensorData.map(\.rotationZ))),
+        "stateIn": MLFeatureValue(multiArray: stateIn),
+      ]
 
-      switch Device(rawValue: motion.device) {
-      case .phone:
-        switch mode {
-        case .skate:
-          let prediction = try self.phoneSkateClassifier?.prediction(
-            AccelerationX: accelerationX,
-            AccelerationY: accelerationY,
-            AccelerationZ: accelerationZ,
-            RotationX: rotationX,
-            RotationY: rotationY,
-            RotationZ: rotationZ,
-            stateIn: stateIn)
-          label = prediction?.label
-          probability = prediction?.labelProbability[label ?? ""]
-        case .push:
-          let prediction = try self.phoneSkateClassifier?.prediction(
-            AccelerationX: accelerationX,
-            AccelerationY: accelerationY,
-            AccelerationZ: accelerationZ,
-            RotationX: rotationX,
-            RotationY: rotationY,
-            RotationZ: rotationZ,
-            stateIn: stateIn)
-          label = prediction?.label
-          probability = prediction?.labelProbability[label ?? ""]
-        }
-      case .watch:
-        switch mode {
-        case .skate:
-          let prediction = try self.phoneSkateClassifier?.prediction(
-            AccelerationX: accelerationX,
-            AccelerationY: accelerationY,
-            AccelerationZ: accelerationZ,
-            RotationX: rotationX,
-            RotationY: rotationY,
-            RotationZ: rotationZ,
-            stateIn: stateIn)
-          label = prediction?.label
-          probability = prediction?.labelProbability[label ?? ""]
-        case .push:
-          let prediction = try self.phoneSkateClassifier?.prediction(
-            AccelerationX: accelerationX,
-            AccelerationY: accelerationY,
-            AccelerationZ: accelerationZ,
-            RotationX: rotationX,
-            RotationY: rotationY,
-            RotationZ: rotationZ,
-            stateIn: stateIn)
-          label = prediction?.label
-          probability = prediction?.labelProbability[label ?? ""]
+      let input = try MLDictionaryFeatureProvider(dictionary: features)
+      let output = try model.prediction(from: input)
 
-        }
-      default:
-        print("Unknown Device \(motion.device)")
+      guard let label = output.featureValue(for: "label")?.stringValue else {
         return nil
       }
+      let rawProbability = output.featureValue(for: "labelProbability")?.dictionaryValue[label]
+      let probability: Double
+      if let value = rawProbability as? Double {
+        probability = value
+      } else if let value = rawProbability {
+        probability = value.doubleValue
+      } else {
+        probability = 0
+      }
 
-      if let label, let probability, probability > probabilityThreshold {
+      if probability > configuration.probabilityThreshold {
         print("Predict \(label) with \(probability) probability.")
         return Prediction(mode: mode, label: label, probability: probability)
       }
@@ -120,5 +65,38 @@ class MotionClassifier {
       print("Prediction failed")
     }
     return nil
+  }
+
+  private func model(for mode: PredictionMode) -> MLModel? {
+    let modelName =
+      configuration.modelResourceNameByModeID[mode.id]
+      ?? configuration.modelResourceNameByModeID.values.first
+    guard let modelName else { return nil }
+
+    if let cached = cachedModels[modelName] {
+      return cached
+    }
+
+    guard
+      let modelUrl = configuration.modelBundle.url(
+        forResource: modelName, withExtension: "mlmodelc")
+    else {
+      return nil
+    }
+
+    guard let model = try? MLModel(contentsOf: modelUrl) else {
+      return nil
+    }
+
+    cachedModels[modelName] = model
+    return model
+  }
+
+  private func makeMultiArray(_ values: [Double]) throws -> MLMultiArray {
+    let array = try MLMultiArray(shape: [NSNumber(value: values.count)], dataType: .double)
+    for (index, value) in values.enumerated() {
+      array[index] = NSNumber(value: value)
+    }
+    return array
   }
 }

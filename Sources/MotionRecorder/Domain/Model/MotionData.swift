@@ -49,15 +49,3 @@ extension MotionData {
   }
 
 }
-
-extension String {
-  public var motionDescription: String? {
-    switch self {
-    case "-1": return "Not Skating"
-    case "0": return "Skating"
-    case "1": return "Single Push"
-    case "2": return "Double Push"
-    default: return nil
-    }
-  }
-}
