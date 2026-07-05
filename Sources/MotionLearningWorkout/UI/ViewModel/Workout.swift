@@ -8,9 +8,11 @@
 #if os(iOS) || os(watchOS)
   import HealthKit
   import Motion
+  import Observation
 
   @MainActor
-  final class Workout: ObservableObject {
+  @Observable
+  final class Workout {
     private let configuration: MotionLearningWorkoutConfiguration
 
     private var session: HKWorkoutSession?
@@ -19,8 +21,8 @@
     private let motionRecorder: MotionRecordingService
     private var recordingTask: Task<Void, Never>?
 
-    @Published var motion: Motion?
-    @Published private(set) var recording = false
+    var motion: Motion?
+    private(set) var recording = false
 
     init(configuration: MotionLearningWorkoutConfiguration = MotionLearningWorkoutConfiguration()) {
       self.configuration = configuration
@@ -101,11 +103,13 @@
 #else
   import Foundation
   import Motion
+  import Observation
 
   @MainActor
-  final class Workout: ObservableObject {
-    @Published var motion: Motion?
-    @Published private(set) var recording = false
+  @Observable
+  final class Workout {
+    var motion: Motion?
+    private(set) var recording = false
 
     init(configuration: MotionLearningWorkoutConfiguration = MotionLearningWorkoutConfiguration()) {
     }

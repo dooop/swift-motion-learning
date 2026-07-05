@@ -9,9 +9,9 @@ import Motion
 import SwiftUI
 
 struct MotionSessionChartView: View {
-  let motion: Motion
+  @Binding var motion: Motion
   let compact: Bool
-  @EnvironmentObject private var viewModel: MotionViewModel
+  @Environment(MotionViewModel.self) private var viewModel
   @State private var detectedMarkers: [Date] = []
   @State private var draggingIndex: Int? = nil
   @State private var xDomain: ClosedRange<Date>? = nil
@@ -178,15 +178,22 @@ struct MotionSessionChartView: View {
           }
         }
 
-        Button(viewModel.configuration.marker.saveCopyTitle, systemImage: "square.and.arrow.down") {
-          let sanitized = relabelWindows(by: detectedMarkers)
-          let copy = Motion(
-            id: UUID(),
-            timestamp: motion.timestamp,
-            title: "\(motion.title ?? "Untitled") - \(viewModel.configuration.copiedSessionSuffix)",
-            data: sanitized)
-          viewModel.saveMotion(copy)
-        }.hidden()  // TODO: fix save copy button
+        // Marker positions become human ground truth: each window's label is
+        // re-derived from the number of markers it contains, in place.
+        Button(
+          viewModel.configuration.marker.applyLabelsTitle, systemImage: "checkmark.circle"
+        ) {
+          let bounds = sessionBounds
+          motion.data = MarkerLabeling.relabel(
+            windows: motion.data,
+            markers: detectedMarkers,
+            sessionStart: bounds.start,
+            sessionEnd: bounds.end,
+            windowDuration: windowSeconds,
+            configuration: viewModel.configuration)
+          motion.markers = detectedMarkers
+          viewModel.updateLabels(motion)
+        }
       }
     }
   }
@@ -236,7 +243,16 @@ struct MotionSessionChartView: View {
     .chartYScale(domain: yDomain)
     .chartLegend(position: .automatic)
     .onAppear {
-      if detectedMarkers.isEmpty { detectedMarkers = initialMarkersFromLabels() }
+      if detectedMarkers.isEmpty {
+        // Live event markers win; otherwise seed markers from stored labels.
+        detectedMarkers =
+          motion.markers.isEmpty
+          ? MarkerLabeling.initialMarkers(
+            for: motion.data,
+            windowDuration: windowSeconds,
+            configuration: viewModel.configuration)
+          : motion.markers
+      }
       if xDomain == nil { xDomain = sessionBounds.start...sessionBounds.end }
     }
   }
@@ -250,8 +266,8 @@ struct MotionSessionChartView: View {
   }
   let md = MotionData(label: "1", device: Device.current.name, timestamp: Date(), data: sensor)
   let motion = Motion(id: UUID(), timestamp: Date(), title: "Session", data: [md])
-  NavigationView { MotionSessionChartView(motion: motion, compact: false) }
-    .environmentObject(MotionViewModel())
+  NavigationStack { MotionSessionChartView(motion: .constant(motion), compact: false) }
+    .environment(MotionViewModel())
 }
 
 // MARK: - Helpers
@@ -342,33 +358,6 @@ extension MotionSessionChartView {
       }
     }
     return best
-  }
-
-  fileprivate func initialMarkersFromLabels() -> [Date] {
-    var markers: [Date] = []
-    for window in motion.data {
-      let count = viewModel.configuration.markerCount(forStoredLabel: window.label)
-      guard count > 0 else { continue }
-      let start = window.timestamp
-      let spacing = windowSeconds / Double(count + 1)
-      for index in 1...count {
-        markers.append(start.addingTimeInterval(spacing * Double(index)))
-      }
-    }
-    return markers.sorted()
-  }
-
-  fileprivate func relabelWindows(by markers: [Date]) -> [MotionData] {
-    let bounds = sessionBounds
-    let clamped = markers.filter { $0 >= bounds.start && $0 <= bounds.end }.sorted()
-    var labeled = motion.data
-    for (i, window) in labeled.enumerated() {
-      let start = window.timestamp
-      let end = start.addingTimeInterval(windowSeconds)
-      let count = clamped.filter { $0 >= start && $0 < end }.count
-      labeled[i].label = viewModel.configuration.storedLabel(forMarkerCount: count)
-    }
-    return labeled
   }
 
   fileprivate func windowRange(containing date: Date) -> ClosedRange<Date>? {

@@ -8,7 +8,7 @@
 import SwiftUI
 
 struct WorkoutView: View {
-  @ObservedObject var viewModel: WorkoutViewModel
+  var viewModel: WorkoutViewModel
 
   var body: some View {
     ZStack {
@@ -29,7 +29,6 @@ struct WorkoutView: View {
         ProgressView()
       }
     }
-
   }
 }
 

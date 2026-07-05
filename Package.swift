@@ -26,15 +26,24 @@ let package = Package(
     .target(
       name: "MotionLearning",
       dependencies: ["Motion"],
-      resources: [.process("UI/Resources")]
+      resources: [
+        .process("UI/Resources"),
+        .copy("PrivacyInfo.xcprivacy"),
+      ]
     ),
     .target(
       name: "Motion",
-      dependencies: []
+      dependencies: [],
+      resources: [.copy("PrivacyInfo.xcprivacy")]
     ),
     .target(
       name: "MotionLearningWorkout",
-      dependencies: ["Motion"]
+      dependencies: ["Motion"],
+      resources: [.copy("PrivacyInfo.xcprivacy")]
+    ),
+    .testTarget(
+      name: "MotionLearningTests",
+      dependencies: ["Motion", "MotionLearning"]
     ),
   ]
 )

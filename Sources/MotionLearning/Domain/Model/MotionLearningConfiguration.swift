@@ -83,7 +83,14 @@ public struct MotionLearningConfiguration {
     public let predictionPickerTitle: String
     public let predictButtonTitle: String
     public let allLabelsTitle: String
-    public let copiedSessionSuffix: String
+    public let eventButtonTitle: String
+    public let reviewTitle: String
+    public let acceptPredictionTitle: String
+    public let needsReviewFilterTitle: String
+    public let exportTitle: String
+    public let deleteAlertTitle: String
+    public let deleteAlertMessage: String
+    public let storageWarningText: String
 
     public init(
       screenTitle: String = "Recording",
@@ -94,7 +101,15 @@ public struct MotionLearningConfiguration {
       predictionPickerTitle: String = "Prediction",
       predictButtonTitle: String = "Predict",
       allLabelsTitle: String = "All Labels",
-      copiedSessionSuffix: String = "Copy"
+      eventButtonTitle: String = "Mark Event",
+      reviewTitle: String = "Review",
+      acceptPredictionTitle: String = "Accept",
+      needsReviewFilterTitle: String = "Needs review",
+      exportTitle: String = "Export CSV",
+      deleteAlertTitle: String = "Delete Recording",
+      deleteAlertMessage: String = "Do you want to delete this recording permanently?",
+      storageWarningText: String =
+        "Storage is unavailable — recordings will be lost when the app closes."
     ) {
       self.screenTitle = screenTitle
       self.tabTitle = tabTitle
@@ -104,7 +119,14 @@ public struct MotionLearningConfiguration {
       self.predictionPickerTitle = predictionPickerTitle
       self.predictButtonTitle = predictButtonTitle
       self.allLabelsTitle = allLabelsTitle
-      self.copiedSessionSuffix = copiedSessionSuffix
+      self.eventButtonTitle = eventButtonTitle
+      self.reviewTitle = reviewTitle
+      self.acceptPredictionTitle = acceptPredictionTitle
+      self.needsReviewFilterTitle = needsReviewFilterTitle
+      self.exportTitle = exportTitle
+      self.deleteAlertTitle = deleteAlertTitle
+      self.deleteAlertMessage = deleteAlertMessage
+      self.storageWarningText = storageWarningText
     }
   }
 
@@ -114,7 +136,7 @@ public struct MotionLearningConfiguration {
     public let markerTitle: String
     public let markerListItemTitle: String
     public let markerAccessibilityTitle: String
-    public let saveCopyTitle: String
+    public let applyLabelsTitle: String
 
     public init(
       sectionTitle: String = "Detected markers",
@@ -122,14 +144,14 @@ public struct MotionLearningConfiguration {
       markerTitle: String = "Marker",
       markerListItemTitle: String = "Marker",
       markerAccessibilityTitle: String = "Marker",
-      saveCopyTitle: String = "Save copy"
+      applyLabelsTitle: String = "Apply labels from markers"
     ) {
       self.sectionTitle = sectionTitle
       self.emptyStateText = emptyStateText
       self.markerTitle = markerTitle
       self.markerListItemTitle = markerListItemTitle
       self.markerAccessibilityTitle = markerAccessibilityTitle
-      self.saveCopyTitle = saveCopyTitle
+      self.applyLabelsTitle = applyLabelsTitle
     }
   }
 
@@ -199,10 +221,6 @@ extension MotionLearningConfiguration {
 
   var allLabelsTitle: String {
     ui.allLabelsTitle
-  }
-
-  var copiedSessionSuffix: String {
-    ui.copiedSessionSuffix
   }
 
   var predictionModes: [PredictionMode] {

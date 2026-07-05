@@ -8,12 +8,30 @@
 import Motion
 import SwiftUI
 
+#if os(iOS)
+  import UIKit
+#endif
+
 struct MotionRecordingView: View {
-  @EnvironmentObject var viewModel: MotionViewModel
+  @Environment(MotionViewModel.self) private var viewModel
   @State var showHistory = false
 
   var body: some View {
+    @Bindable var viewModel = viewModel
+
     VStack(spacing: 24) {
+      if let warning = viewModel.storageWarning {
+        Label(warning, systemImage: "exclamationmark.triangle.fill")
+          .font(.footnote)
+          .foregroundStyle(.orange)
+          .padding(8)
+          .frame(maxWidth: .infinity, alignment: .leading)
+          .background(.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 8))
+          .padding(.horizontal)
+      }
+
+      Spacer()
+
       let recordingAction = viewModel.recording ? viewModel.stopRecording : viewModel.startRecording
       let recordingImage =
         viewModel.recording
@@ -31,6 +49,31 @@ struct MotionRecordingView: View {
           .resizable()
           .scaledToFit()
           .frame(width: 100, height: 100)
+      }
+
+      if viewModel.recording, let start = viewModel.recordingStart {
+        VStack(spacing: 4) {
+          Text(start, style: .timer)
+            .font(.system(.title2, design: .monospaced))
+          if let motion = viewModel.currentRecording {
+            Text("\(motion.data.count) windows · \(motion.markers.count) markers")
+              .font(.footnote)
+              .foregroundStyle(.secondary)
+          }
+        }
+      }
+
+      if viewModel.recording {
+        Button(action: {
+          viewModel.markEvent()
+          playMarkerHaptic()
+        }) {
+          Label(viewModel.configuration.ui.eventButtonTitle, systemImage: "bolt.circle.fill")
+            .font(.title3.bold())
+            .padding(.vertical, 12)
+            .padding(.horizontal, 24)
+        }
+        .buttonStyle(.borderedProminent)
       }
 
       HStack(spacing: 12) {
@@ -54,11 +97,24 @@ struct MotionRecordingView: View {
             .frame(width: 50, height: 50)
         }
       }
+
+      Spacer()
+    }
+    .alert(
+      "Error",
+      isPresented: Binding(
+        get: { viewModel.errorMessage != nil },
+        set: { if !$0 { viewModel.errorMessage = nil } }
+      )
+    ) {
+      Button("OK", role: .cancel) { viewModel.errorMessage = nil }
+    } message: {
+      Text(viewModel.errorMessage ?? "")
     }
     .sheet(
       isPresented: $showHistory,
       content: {
-        NavigationView {
+        NavigationStack {
           MotionHistoryView()
             .navigationTitle(viewModel.configuration.historyTitle)
         }
@@ -66,7 +122,7 @@ struct MotionRecordingView: View {
       }
     )
     .toolbar {
-      ToolbarItem(placement: .navigationBarLeading) {
+      ToolbarItem(placement: .navigation) {
         Button(action: {
           showHistory = true
         }) {
@@ -80,15 +136,8 @@ struct MotionRecordingView: View {
       }
       if let motion = viewModel.currentRecording {
         ToolbarItem {
-          Button(action: {
-            viewModel.saveMotion(motion)
-          }) {
-            Image(systemName: "square.and.arrow.down")
-          }
-        }
-        ToolbarItem {
           NavigationLink(
-            destination: MotionView(
+            destination: MotionDetailView(
               motion: motion,
               viewModel: viewModel)
           ) {
@@ -96,14 +145,19 @@ struct MotionRecordingView: View {
           }
         }
       }
-
     }
+  }
+
+  private func playMarkerHaptic() {
+    #if os(iOS)
+      UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+    #endif
   }
 }
 
 #Preview {
-  NavigationView {
+  NavigationStack {
     MotionRecordingView()
-      .environmentObject(MotionViewModel())
   }
+  .environment(MotionViewModel())
 }

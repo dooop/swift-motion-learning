@@ -6,17 +6,24 @@
 //
 
 import Foundation
+import os
 
 #if canImport(WatchConnectivity)
   import WatchConnectivity
 
   private final class WatchConnectivitySessionProxy: NSObject, WCSessionDelegate {
+    private static let logger = Logger(
+      subsystem: "swift-motion-learning", category: "WatchConnectivity")
+
     var onCommand: (@Sendable (ConnectivityCommand) -> Void)?
 
     func session(
       _ session: WCSession, activationDidCompleteWith activationState: WCSessionActivationState,
       error: Error?
     ) {
+      if let error {
+        Self.logger.error("Session activation failed: \(error.localizedDescription)")
+      }
     }
 
     func session(_ session: WCSession, didReceiveMessage message: [String: Any]) {
@@ -34,6 +41,13 @@ import Foundation
       onCommand?(command)
     }
 
+    // Queued transfers (guaranteed delivery) arrive here instead of
+    // didReceiveMessage when the counterpart was unreachable at send time.
+    func session(_ session: WCSession, didReceiveUserInfo userInfo: [String: Any] = [:]) {
+      guard let command = ConnectivityCommand(message: userInfo) else { return }
+      onCommand?(command)
+    }
+
     #if os(iOS)
       func sessionDidBecomeInactive(_ session: WCSession) {
       }
@@ -46,6 +60,9 @@ import Foundation
 #endif
 
 public actor WatchConnectivityService {
+  private static let logger = Logger(
+    subsystem: "swift-motion-learning", category: "WatchConnectivity")
+
   #if canImport(WatchConnectivity)
     private let session: WCSession?
     private let proxy: WatchConnectivitySessionProxy
@@ -86,9 +103,17 @@ public actor WatchConnectivityService {
     }
   }
 
+  /// Sends immediately when the counterpart is reachable; otherwise queues
+  /// the command for guaranteed background delivery so recorded motion data
+  /// is never dropped.
   public func send(_ command: ConnectivityCommand) async -> Bool {
     #if canImport(WatchConnectivity)
       guard let session else { return false }
+
+      guard session.isReachable else {
+        session.transferUserInfo(command.message)
+        return true
+      }
 
       return await withCheckedContinuation { continuation in
         session.sendMessage(
@@ -96,8 +121,11 @@ public actor WatchConnectivityService {
           replyHandler: { _ in
             continuation.resume(returning: true)
           },
-          errorHandler: { _ in
-            continuation.resume(returning: false)
+          errorHandler: { error in
+            Self.logger.error(
+              "sendMessage failed, queueing transfer: \(error.localizedDescription)")
+            session.transferUserInfo(command.message)
+            continuation.resume(returning: true)
           })
       }
     #else

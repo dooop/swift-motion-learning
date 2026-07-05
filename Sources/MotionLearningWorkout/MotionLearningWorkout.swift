@@ -31,12 +31,12 @@ import SwiftUI
   }
 
   public struct MotionLearningWorkout: View {
-    @StateObject private var viewModel: WorkoutViewModel
+    @State private var viewModel: WorkoutViewModel
 
     public init(
       configuration: MotionLearningWorkoutConfiguration = MotionLearningWorkoutConfiguration()
     ) {
-      _viewModel = StateObject(wrappedValue: WorkoutViewModel(configuration: configuration))
+      _viewModel = State(wrappedValue: WorkoutViewModel(configuration: configuration))
     }
 
     public var body: some View {
@@ -66,8 +66,7 @@ import SwiftUI
   public struct MotionLearningWorkout: View {
     public init(
       configuration: MotionLearningWorkoutConfiguration = MotionLearningWorkoutConfiguration()
-    ) {
-    }
+    ) {}
 
     public var body: some View {
       Text("HealthKit is unavailable on this platform.")

@@ -7,12 +7,32 @@
     "%@" : {
 
     },
-    "%@ - %lld %@" : {
+    "%@ · %@" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "%1$@ - %2$lld %3$@"
+            "value" : "%1$@ · %2$@"
+          }
+        }
+      }
+    },
+    "%@ · %lld windows" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ · %2$lld windows"
+          }
+        }
+      }
+    },
+    "%@ · %lld%%" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ · %2$lld%%"
           }
         }
       }
@@ -36,6 +56,19 @@
           }
         }
       }
+    },
+    "%lld windows · %lld markers" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld windows · %2$lld markers"
+          }
+        }
+      }
+    },
+    "%lld%%" : {
+
     },
     "Acceleration" : {
 
@@ -61,10 +94,16 @@
     "Add" : {
 
     },
+    "All windows verified" : {
+
+    },
     "Axis" : {
 
     },
     "Cancel" : {
+
+    },
+    "Clear" : {
 
     },
     "Delete" : {
@@ -73,22 +112,19 @@
     "Delete Recording" : {
 
     },
-    "Device: %@" : {
-
-    },
     "Do you want to delete this recording permanently?" : {
 
     },
     "Done" : {
 
     },
+    "Error" : {
+
+    },
     "From" : {
 
     },
     "History" : {
-
-    },
-    "ID: %@" : {
 
     },
     "Index: %lld" : {
@@ -104,23 +140,13 @@
         }
       }
     },
-    "Label:" : {
-
-    },
-    "Label: %@ (%@)" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Label: %1$@ (%2$@)"
-          }
-        }
-      }
-    },
     "Max" : {
 
     },
     "Min" : {
+
+    },
+    "OK" : {
 
     },
     "Predict" : {
@@ -153,9 +179,6 @@
     "Rotation Z: %lf" : {
 
     },
-    "Save copy" : {
-
-    },
     "Time" : {
 
     },
@@ -172,6 +195,9 @@
 
     },
     "To" : {
+
+    },
+    "Unlabeled" : {
 
     },
     "Window" : {
