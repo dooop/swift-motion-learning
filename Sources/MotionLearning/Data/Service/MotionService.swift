@@ -7,24 +7,40 @@
 
 import Foundation
 import Motion
+import Observation
+import os
 
 @MainActor
+@Observable
 final class MotionService {
+  private static let logger = Logger(
+    subsystem: "swift-motion-learning", category: "MotionService")
+
   private(set) var configuration: MotionLearningConfiguration
   private let recorder: MotionRecordingService
   private let player: AudioPlayer
   private let repository: MotionRepository
-  private let classifier: MotionClassifier
+  private let classifier: MotionClassifying
   private let connectivity: WatchConnectivityService
 
   private var recordingTask: Task<Void, Never>?
   private var connectivityTask: Task<Void, Never>?
+  /// Dedup keys (timestamp+device) of windows already in `currentRecording`,
+  /// so incoming watch payloads don't require an O(n) scan per window.
+  private var receivedWindowKeys: Set<String> = []
 
-  @Published var soundOn: Bool
-  @Published private(set) var recording = false
-  @Published private(set) var currentRecording: Motion?
+  var soundOn: Bool
+  private(set) var recording = false
+  private(set) var recordingStart: Date?
+  private(set) var currentRecording: Motion?
+  private(set) var storageState: MotionStorageState = .persistent
+  /// Last persistence/sync failure, surfaced to the UI. Cleared on dismiss.
+  var lastErrorMessage: String?
 
-  init(configuration: MotionLearningConfiguration = MotionLearningConfiguration()) {
+  init(
+    configuration: MotionLearningConfiguration = MotionLearningConfiguration(),
+    classifier: MotionClassifying? = nil
+  ) {
     self.configuration = configuration
     self.recorder = MotionRecordingService(
       configuration: MotionRecorderConfiguration(
@@ -32,16 +48,13 @@ final class MotionService {
         windowDuration: configuration.recording.windowDuration)
     )
     self.player = AudioPlayer()
-    self.repository = MotionRepository(storage: configuration.storage)
-    self.classifier = MotionClassifier(configuration: configuration.classifier)
+    let repository = MotionRepository(storage: configuration.storage)
+    self.repository = repository
+    self.classifier = classifier ?? MotionClassifier(configuration: configuration.classifier)
     self.connectivity = WatchConnectivityService()
     self.soundOn = configuration.recording.soundOnByDefault
+    self.storageState = repository.storageState
     startListeningToConnectivity()
-  }
-
-  deinit {
-    recordingTask?.cancel()
-    connectivityTask?.cancel()
   }
 
   func configure(_ configuration: MotionLearningConfiguration) {
@@ -54,12 +67,21 @@ final class MotionService {
 
   func startRecording() {
     guard !recording else { return }
+    let start = Date()
     currentRecording = Motion(
       id: UUID(),
-      timestamp: Date(),
+      timestamp: start,
       title: nil,
-      data: [])
+      data: [],
+      markers: [],
+      provenance: RecordingProvenance(
+        sampleInterval: configuration.recording.sampleInterval,
+        windowDuration: configuration.recording.windowDuration,
+        modelName: configuration.classifier.modelResourceNameByModeID[
+          configuration.defaultMode.id]))
+    receivedWindowKeys.removeAll()
     recording = true
+    recordingStart = start
 
     recordingTask?.cancel()
     recordingTask = Task { [weak self] in
@@ -80,37 +102,113 @@ final class MotionService {
     recordingTask?.cancel()
     recordingTask = nil
     recording = false
+    recordingStart = nil
 
     Task {
       await recorder.stop()
     }
+    // Windows were persisted incrementally; flush title/markers.
+    if let motion = currentRecording, !motion.data.isEmpty {
+      persistSessionMetadata(motion)
+    }
+  }
+
+  /// Marks a live event (e.g. "push happened now") while recording. Markers
+  /// become draggable chart markers and drive marker-based relabeling.
+  func markEvent() {
+    guard recording, currentRecording != nil else { return }
+    currentRecording?.markers.append(Date())
   }
 
   func fetchMotions(from startDate: Date, to endDate: Date) async -> [Motion] {
-    await repository.fetchMotions(from: startDate, to: endDate)
+    do {
+      return try await repository.fetchMotions(from: startDate, to: endDate)
+    } catch {
+      report(error, context: "Loading sessions failed")
+      return []
+    }
+  }
+
+  func fetchSummaries(from startDate: Date, to endDate: Date) async -> [MotionSessionSummary] {
+    do {
+      return try await repository.fetchSummaries(from: startDate, to: endDate)
+    } catch {
+      report(error, context: "Loading history failed")
+      return []
+    }
+  }
+
+  func fetchMotion(id: UUID) async -> Motion? {
+    do {
+      return try await repository.fetchMotion(id: id)
+    } catch {
+      report(error, context: "Loading session failed")
+      return nil
+    }
   }
 
   func saveMotion(_ motion: Motion) async {
-    await repository.saveMotion(motion)
     if motion.id == currentRecording?.id {
       stopRecording()
-      currentRecording = nil
+    }
+    do {
+      try await repository.saveMotion(motion)
+      if motion.id == currentRecording?.id {
+        currentRecording = motion
+      }
+    } catch {
+      report(error, context: "Saving session failed")
     }
   }
 
   func deleteMotion(_ motion: Motion) async {
-    await repository.deleteMotion(motion)
-    if motion.id == currentRecording?.id {
+    await deleteMotion(id: motion.id)
+  }
+
+  func deleteMotion(id: UUID) async {
+    if id == currentRecording?.id {
       stopRecording()
       currentRecording = nil
     }
+    do {
+      try await repository.deleteMotion(id: id)
+    } catch {
+      report(error, context: "Deleting session failed")
+    }
+  }
+
+  /// Applies human-verified labels (and markers/title) in place — no sample
+  /// rewrite, so relabeling stays fast for long sessions.
+  func updateLabels(_ motion: Motion) async {
+    do {
+      try await repository.updateWindowLabels(
+        sessionID: motion.id,
+        updates: motion.data.map {
+          WindowLabelUpdate(windowID: $0.id, label: $0.label, source: $0.labelSource)
+        })
+      try await repository.updateSession(
+        id: motion.id, title: motion.title, markers: motion.markers)
+      if motion.id == currentRecording?.id {
+        currentRecording = motion
+      }
+    } catch {
+      report(error, context: "Updating labels failed")
+    }
+  }
+
+  func predict(window: MotionData, mode: PredictionMode) async -> Prediction? {
+    await classifier.predict(motion: window, mode: mode)
   }
 
   func predictMotion(_ motion: Motion, mode: PredictionMode) async -> Motion {
     var new = motion
     for (index, data) in motion.data.enumerated() {
+      if Task.isCancelled { break }
       let prediction = await classifier.predict(motion: data, mode: mode)
       new.data[index].label = prediction?.label
+      new.data[index].labelSource = prediction.map {
+        .predicted(model: $0.modelName, probability: $0.probability)
+      }
     }
     return new
   }
@@ -139,9 +237,43 @@ final class MotionService {
       device: Device.current.name,
       timestamp: chunk.timestamp,
       data: chunk.samples)
-    motionData.label =
-      await classifier.predict(motion: motionData, mode: configuration.defaultMode)?.label
+    if let prediction = await classifier.predict(
+      motion: motionData, mode: configuration.defaultMode)
+    {
+      motionData.label = prediction.label
+      motionData.labelSource = .predicted(
+        model: prediction.modelName, probability: prediction.probability)
+    }
+    guard recording, let motion = currentRecording else { return }
     currentRecording?.data.append(motionData)
+    persist(window: motionData, of: motion)
+  }
+
+  /// Persists each window as it arrives so a crash or background kill can
+  /// no longer lose an entire session.
+  private func persist(window: MotionData, of motion: Motion) {
+    Task { [weak self] in
+      guard let self else { return }
+      do {
+        try await self.repository.appendWindow(window, to: motion)
+      } catch {
+        self.report(error, context: "Persisting recording failed")
+      }
+    }
+  }
+
+  private func persistSessionMetadata(_ motion: Motion) {
+    Task { [weak self] in
+      guard let self else { return }
+      do {
+        try await self.repository.updateSession(
+          id: motion.id, title: motion.title, markers: motion.markers)
+      } catch MotionRepositoryError.sessionNotFound {
+        // No window was persisted yet — nothing to update.
+      } catch {
+        self.report(error, context: "Saving session failed")
+      }
+    }
   }
 
   private func startListeningToConnectivity() {
@@ -162,18 +294,32 @@ final class MotionService {
       shouldRecord ? startRecording() : stopRecording()
 
     case .motion(let payload):
-      guard let motion = try? MotionData.decode(payload) else { return }
+      guard let motion = try? MotionData.decode(payload) else {
+        Self.logger.error("Received motion payload could not be decoded.")
+        return
+      }
+      let key = "\(motion.timestamp.timeIntervalSinceReferenceDate)-\(motion.device)"
       if currentRecording == nil {
         currentRecording = Motion(
           id: UUID(),
           timestamp: motion.timestamp,
           title: nil,
           data: [motion])
-      } else if currentRecording?.data.first(where: {
-        $0.timestamp == motion.timestamp && $0.device == motion.device
-      }) == nil {
+        receivedWindowKeys = [key]
+      } else if !receivedWindowKeys.contains(key) {
+        receivedWindowKeys.insert(key)
         currentRecording?.data.append(motion)
+      } else {
+        return
+      }
+      if let current = currentRecording {
+        persist(window: motion, of: current)
       }
     }
+  }
+
+  private func report(_ error: Error, context: String) {
+    Self.logger.error("\(context): \(error.localizedDescription)")
+    lastErrorMessage = "\(context): \(error.localizedDescription)"
   }
 }

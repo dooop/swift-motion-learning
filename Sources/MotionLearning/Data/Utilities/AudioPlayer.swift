@@ -6,17 +6,28 @@
 //
 
 import AVFoundation
+import os
+
+#if os(watchOS)
+  import WatchKit
+#endif
 
 class AudioPlayer {
+  private static let logger = Logger(
+    subsystem: "swift-motion-learning", category: "AudioPlayer")
+
   var player: AVAudioPlayer?
 
   #if os(iOS)
     func playSystemSound(soundID: SystemSoundID = 1016) {
       AudioServicesPlaySystemSound(soundID)
     }
+  #elseif os(watchOS)
+    func playSystemSound() {
+      WKInterfaceDevice.current().play(.click)
+    }
   #else
     func playSystemSound() {
-      // TODO: Play watch sound
     }
   #endif
 
@@ -25,7 +36,7 @@ class AudioPlayer {
       player = try AVAudioPlayer(contentsOf: url)
       player?.play()
     } catch {
-      print("Error playing sound from URL: \(error.localizedDescription)")
+      Self.logger.error("Playing sound from URL failed: \(error.localizedDescription)")
     }
   }
 }

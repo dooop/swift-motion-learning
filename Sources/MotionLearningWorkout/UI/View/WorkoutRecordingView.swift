@@ -8,7 +8,7 @@
 import SwiftUI
 
 struct WorkoutRecordingView: View {
-  @ObservedObject var viewModel: WorkoutViewModel
+  var viewModel: WorkoutViewModel
 
   var body: some View {
     let recordingAction = viewModel.recording ? viewModel.stopWorkout : viewModel.startWorkout

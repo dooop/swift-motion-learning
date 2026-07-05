@@ -5,26 +5,46 @@
 //  Created by Dominic Opitz on 30.03.23.
 //
 
-import Combine
 import Foundation
 import Motion
+import Observation
 
 @MainActor
-final class MotionViewModel: ObservableObject {
+@Observable
+final class MotionViewModel {
   let configuration: MotionLearningConfiguration
   private let motionService: MotionService
 
-  @Published var recording = false
-  @Published var soundOn = false
-  @Published var syncWatch = false
-  @Published var connectivityAvailable = false
-  @Published var currentRecording: Motion?
-  @Published var motions: [Motion] = []
-  @Published var motionsStart = Date.now.addingTimeInterval(-(60 * 60 * 24)) {
-    didSet { fetchMotions() }
+  var syncWatch = false
+  var connectivityAvailable = false
+  var summaries: [MotionSessionSummary] = []
+  /// History filter: only show sessions with unlabeled or unverified windows.
+  var showOnlyNeedsReview = false
+  var motionsStart = Date.now.addingTimeInterval(-(60 * 60 * 24)) {
+    didSet { fetchSummaries() }
   }
-  @Published var motionsEnd = Date.now.addingTimeInterval(60 * 60 * 4) {
-    didSet { fetchMotions() }
+  var motionsEnd = Date.now.addingTimeInterval(60 * 60 * 4) {
+    didSet { fetchSummaries() }
+  }
+
+  private(set) var predicting = false
+  private var predictionTask: Task<Motion, Never>?
+
+  // Delegate directly to the service — @Observable tracks the source property
+  var recording: Bool { motionService.recording }
+  var recordingStart: Date? { motionService.recordingStart }
+  var soundOn: Bool { motionService.soundOn }
+  var currentRecording: Motion? { motionService.currentRecording }
+  var storageWarning: String? {
+    motionService.storageState == .persistent ? nil : configuration.ui.storageWarningText
+  }
+  var errorMessage: String? {
+    get { motionService.lastErrorMessage }
+    set { motionService.lastErrorMessage = newValue }
+  }
+
+  var filteredSummaries: [MotionSessionSummary] {
+    showOnlyNeedsReview ? summaries.filter(\.needsReview) : summaries
   }
 
   init(
@@ -34,11 +54,6 @@ final class MotionViewModel: ObservableObject {
     self.configuration = configuration
     self.motionService = service ?? MotionService(configuration: configuration)
     self.syncWatch = configuration.recording.syncWatchByDefault
-    self.soundOn = configuration.recording.soundOnByDefault
-
-    motionService.$recording.assign(to: &$recording)
-    motionService.$soundOn.assign(to: &$soundOn)
-    motionService.$currentRecording.assign(to: &$currentRecording)
 
     Task { [weak self] in
       guard let self else { return }
@@ -64,35 +79,70 @@ final class MotionViewModel: ObservableObject {
     }
   }
 
-  func fetchMotions() {
+  /// Marks a live event while recording (drives marker-based labeling).
+  func markEvent() {
+    motionService.markEvent()
+  }
+
+  func fetchSummaries() {
     Task { [weak self] in
       guard let self else { return }
-      motions = await motionService.fetchMotions(from: motionsStart, to: motionsEnd)
+      summaries = await motionService.fetchSummaries(from: motionsStart, to: motionsEnd)
     }
+  }
+
+  func loadMotion(id: UUID) async -> Motion? {
+    await motionService.fetchMotion(id: id)
   }
 
   func saveMotion(_ motion: Motion) {
     Task { [weak self] in
       guard let self else { return }
       await motionService.saveMotion(motion)
-      motions = await motionService.fetchMotions(from: motionsStart, to: motionsEnd)
+      fetchSummaries()
+    }
+  }
+
+  /// In-place label/marker/title update — no sample rewrite.
+  func updateLabels(_ motion: Motion) {
+    Task { [weak self] in
+      guard let self else { return }
+      await motionService.updateLabels(motion)
+      fetchSummaries()
     }
   }
 
   func deleteMotion(_ motion: Motion) {
+    deleteSession(id: motion.id)
+  }
+
+  func deleteSession(id: UUID) {
     Task { [weak self] in
       guard let self else { return }
-      await motionService.deleteMotion(motion)
-      motions = await motionService.fetchMotions(from: motionsStart, to: motionsEnd)
+      await motionService.deleteMotion(id: id)
+      fetchSummaries()
     }
   }
 
-  func shareMotion(_ motion: Motion) -> [URL] {
+  /// One CSV for the whole session, ready for Create ML.
+  func shareMotion(_ motion: Motion) async -> [URL] {
+    do {
+      return [try await ExportMotionCSVUseCase(motion: motion).execute()]
+    } catch {
+      errorMessage = "Export failed: \(error.localizedDescription)"
+      return []
+    }
+  }
+
+  /// Exports every session in the selected date range (one CSV each).
+  func exportSessions() async -> [URL] {
+    let motions = await motionService.fetchMotions(from: motionsStart, to: motionsEnd)
     var urls: [URL] = []
-    motion.data.forEach { data in
-      let usecase = SaveMotionDataCSVUseCase(motionData: data)
-      if let url = usecase.execute() {
-        urls.append(url)
+    for motion in motions {
+      do {
+        urls.append(try await ExportMotionCSVUseCase(motion: motion).execute())
+      } catch {
+        errorMessage = "Export failed: \(error.localizedDescription)"
       }
     }
     return urls
@@ -103,6 +153,16 @@ final class MotionViewModel: ObservableObject {
   }
 
   func predictMotion(_ motion: Motion, mode: PredictionMode) async -> Motion {
-    await motionService.predictMotion(motion, mode: mode)
+    predictionTask?.cancel()
+    predicting = true
+    defer { predicting = false }
+    let service = motionService
+    let task = Task { await service.predictMotion(motion, mode: mode) }
+    predictionTask = task
+    return await task.value
+  }
+
+  func cancelPrediction() {
+    predictionTask?.cancel()
   }
 }

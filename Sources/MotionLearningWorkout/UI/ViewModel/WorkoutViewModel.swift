@@ -5,21 +5,24 @@
 //  Created by Dominic Opitz on 09.05.23.
 //
 
-import Combine
 import Foundation
 import Motion
+import Observation
 
 @MainActor
-final class WorkoutViewModel: ObservableObject {
+@Observable
+final class WorkoutViewModel {
   private let workout: Workout
   private let connectivity: WatchConnectivityService
   private var connectivityTask: Task<Void, Never>?
 
-  @Published var recording = false
-  @Published var motion: Motion?
-  @Published var connectivityEnabled = false
-  @Published var connectivityAvailable = false
-  @Published var syncing = false
+  var connectivityEnabled = false
+  var connectivityAvailable = false
+  var syncing = false
+
+  // Delegate directly to the workout — @Observable tracks the source property
+  var recording: Bool { workout.recording }
+  var motion: Motion? { workout.motion }
 
   init(
     configuration: MotionLearningWorkoutConfiguration = MotionLearningWorkoutConfiguration(),
@@ -29,18 +32,11 @@ final class WorkoutViewModel: ObservableObject {
     self.connectivity = connectivity
     self.connectivityEnabled = configuration.syncPhoneByDefault
 
-    workout.$recording.assign(to: &$recording)
-    workout.$motion.assign(to: &$motion)
-
     Task { [weak self] in
       guard let self else { return }
       connectivityAvailable = await connectivity.available
     }
     startListeningToConnectivity()
-  }
-
-  deinit {
-    connectivityTask?.cancel()
   }
 
   func startWorkout() {

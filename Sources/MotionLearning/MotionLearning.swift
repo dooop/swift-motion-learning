@@ -9,10 +9,10 @@ import SwiftUI
 
 @MainActor
 public struct MotionLearning: View {
-  @StateObject private var viewModel: MotionViewModel
+  @State private var viewModel: MotionViewModel
 
   public init(configuration: MotionLearningConfiguration = MotionLearningConfiguration()) {
-    _viewModel = StateObject(wrappedValue: MotionViewModel(configuration: configuration))
+    _viewModel = State(wrappedValue: MotionViewModel(configuration: configuration))
   }
 
   public var body: some View {
@@ -24,7 +24,7 @@ public struct MotionLearning: View {
       Image(systemName: viewModel.configuration.tabSystemImage)
       Text(viewModel.configuration.tabTitle)
     }
-    .environmentObject(viewModel)
+    .environment(viewModel)
   }
 }
 

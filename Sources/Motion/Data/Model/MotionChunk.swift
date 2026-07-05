@@ -8,6 +8,7 @@
 import Foundation
 
 public struct MotionChunk: Sendable {
+  /// Wall-clock start of the window (derived from the first sample).
   public let timestamp: Date
   public let samples: [MotionSensorData]
 

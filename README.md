@@ -1,52 +1,78 @@
 # swift-motion-learning
 
-`swift-motion-learning` is a Swift Package for motion capture, analysis, and watch workout syncing.
+`swift-motion-learning` is a Swift Package providing embeddable iOS/watchOS UI and infrastructure for **recording, labeling, classifying, charting, exporting, and syncing** 6-axis motion sensor data (CoreMotion accelerometer + gyroscope).
+
+It is a reusable library, not a standalone app — drop a single `View` into a host app and configure it for your activity.
 
 ## Products
 
-- `Motion`: shared motion domain models + async infrastructure
-- `MotionLearning`: iOS recording, prediction, history, relabeling, and export UI
-- `MotionLearningWorkout`: watch-focused workout flow with optional iPhone sync
+| Product | Platform focus | Purpose |
+|---|---|---|
+| `Motion` | shared / platform-agnostic | Sensor domain models + async infrastructure (recorder actor, watch-connectivity actor) |
+| `MotionLearning` | iOS | Recording, CoreML prediction, history, per-window relabeling, interactive chart + markers, CSV export |
+| `MotionLearningWorkout` | watchOS (+ iOS) | HealthKit workout session + motion recording with optional iPhone sync |
+
+`Motion` has no dependencies. `MotionLearning` and `MotionLearningWorkout` both depend on `Motion`.
 
 ## Platform Support
 
 - iOS 18+
 - watchOS 11+
-- macOS 15+ (build support/stubs only; runtime features are focused on iOS/watchOS)
+- macOS 15+ (builds with stubs; runtime features target iOS/watchOS)
+- Swift 6 / swift-tools-version 6.0
 
-## What Changed
+## Features
 
-- Target rename:
-  - `MotionRecorder` -> `Motion`
-  - `MotionWorkout` -> `MotionLearningWorkout`
-- Persistence moved from Core Data to SwiftData (clean reset; no migration path included).
-- Shared singletons removed from app flows.
-- Async architecture modernized:
-  - `MotionRecorder` is actor-based and emits `AsyncStream<MotionChunk>`
-  - `WatchConnectivityService` is actor-based and emits `AsyncStream<ConnectivityCommand>`
-- MotionLearning configuration was redesigned into nested domains (`recording`, `storage`, `prediction`, `ui`, `marker`, `labelOptions`).
+- **Real-time recording** — `MotionRecordingService` (actor) streams windowed `MotionChunk`s over `AsyncStream`; window timestamps mark the window *start* (boot-time-calibrated wall clock).
+- **Crash-safe capture** — windows are persisted incrementally as they arrive; storage failures (including the in-memory fallback) surface as a UI banner instead of silently losing data.
+- **On-device classification** — `MotionClassifier` (actor) runs each window through CoreML models, selectable per "prediction mode", with a configurable probability threshold. The model's feature interface is validated on load; the recurrent state shape is read from the model description.
+- **Label provenance** — every label carries a `MotionLabelSource` (`.human` or `.predicted(model:probability:)`), so model output never masquerades as ground truth in training exports.
+- **Live event marking** — a "Mark Event" button (with haptic) drops markers while recording; markers persist with the session and seed the chart.
+- **History & relabeling** — session summaries (label distribution, needs-review badge, filter) load without touching samples; labels are edited via menus and written in place.
+- **Review flow** — `MotionReviewView` orders windows by need (unlabeled first, then least-confident predictions) with one-tap accept/label chips.
+- **Interactive chart** — `MotionSessionChartView` plots acceleration with Swift Charts and supports draggable/zoomable/pannable **markers**; "Apply labels from markers" re-derives window labels in place.
+- **CSV export** — one CSV per session (`window_index, label, label_source, label_probability, …`) ready for Create ML; export a single session or every session in a date range.
+- **Watch ↔ phone sync** — `WatchConnectivityService` (actor) relays typed `ConnectivityCommand`s over `AsyncStream`; falls back to queued `transferUserInfo` delivery when the counterpart is unreachable.
+- **Workout flow** — the watch target wraps an `HKWorkoutSession` around motion capture and can forward recorded windows to the paired iPhone.
+- **Provenance metadata** — sessions store sampling config, device, app version, and live-prediction model name (`RecordingProvenance`).
 
 ## Architecture
 
+State is modeled with the **Observation** framework (`@Observable`), not Combine. Async producers are **actors** that emit `AsyncStream`s; `@MainActor @Observable` view models translate that data into UI state. Views read view-model properties directly and are re-rendered at property granularity.
+
+```
+CoreMotion ─▶ MotionRecordingService (actor, AsyncStream<MotionChunk>)
+                      │
+                      ▼
+            MotionService (@MainActor @Observable)
+              ├─▶ MotionClassifier (actor, CoreML)
+              ├─▶ MotionRepository (actor, SwiftData)
+              ├─▶ WatchConnectivityService (actor)
+              └─▶ AudioPlayer
+                      │
+                      ▼
+            MotionViewModel (@MainActor @Observable) ─▶ SwiftUI views
+```
+
 ### `Motion`
 
-- `MotionRecorder` actor for motion capture
-- `WatchConnectivityService` actor for watch/phone messaging
-- Shared domain models: `Motion`, `MotionData`, `MotionSensorData`, `Device`
-- Typed connectivity command model: `ConnectivityCommand`
+- `MotionRecordingService` — actor; CoreMotion device-motion capture, buffers samples into fixed-size windows.
+- `WatchConnectivityService` — actor; wraps `WCSession` behind `AsyncStream<ConnectivityCommand>`.
+- `BackgroundManagementService` — iOS-only `@MainActor` helper (disables idle timer, manages background task). The one intentional singleton.
+- Domain models: `Motion`, `MotionData`, `MotionSensorData`, `Device`, `MotionChunk`, `ConnectivityCommand` — `Codable + Sendable`.
 
 ### `MotionLearning`
 
-- iOS-focused SwiftUI flow
-- SwiftData-backed repository (`MotionRepository`)
-- `MotionService` orchestrates recorder, classifier, connectivity, and persistence
-- `MotionViewModel` remains UI-facing and `@MainActor`
+- `MotionService` — `@MainActor @Observable`; owns the recorder, classifier, repository, connectivity, and audio; orchestrates recording, prediction, persistence, and incoming watch commands.
+- `MotionViewModel` — `@MainActor @Observable`; UI facade. Recording state is exposed as computed properties that delegate to `MotionService`, so Observation tracks the source directly (no manual bridging).
+- `MotionRepository` — actor; throwing SwiftData CRUD with a per-call `ModelContext`, incremental `appendWindow`, in-place label updates, and sample-free `fetchSummaries`.
+- `MotionClassifier` — actor (behind the `MotionClassifying` protocol); CoreML inference with interface validation and a model cache keyed by resource name.
+- Views: `MotionRecordingView`, `MotionHistoryView`, `MotionDetailView`, `MotionReviewView`, `MotionSessionChartView`, `MotionDataView`, `ShareView`.
 
 ### `MotionLearningWorkout`
 
-- Watch-focused SwiftUI workflow
-- `WorkoutViewModel` orchestrates workout lifecycle and optional sync
-- `Workout` captures motion chunks from `MotionRecorder` and stores session data in memory for sync
+- `Workout` — `@MainActor @Observable`; HealthKit session + motion recording (iOS/watchOS), with a stub for other platforms.
+- `WorkoutViewModel` — `@MainActor @Observable`; workout lifecycle + optional phone sync.
 
 ## Configuration
 
@@ -66,9 +92,7 @@ struct ContentView: View {
                     soundOnByDefault: true,
                     syncWatchByDefault: false
                 ),
-                storage: .init(
-                    inMemoryOnly: false
-                ),
+                storage: .init(inMemoryOnly: false),
                 prediction: .init(
                     modes: [
                         PredictionMode(id: "ride", title: "Ride"),
@@ -105,6 +129,8 @@ struct ContentView: View {
 }
 ```
 
+The classifier expects CoreML models with named feature inputs `AccelerationX/Y/Z`, `RotationX/Y/Z`, and `stateIn`, producing `label` (String) and `labelProbability` (dictionary) outputs — the shape produced by a Create ML recurrent activity/gesture classifier.
+
 ### MotionLearningWorkout
 
 ```swift
@@ -130,16 +156,22 @@ struct WatchContentView: View {
 
 Configure these in the consuming app targets:
 
-- Motion usage description (`Info.plist`)
+- Motion usage description (`NSMotionUsageDescription`)
 - Watch Connectivity capability (if watch/phone sync is enabled)
 - HealthKit entitlement/capabilities (for `MotionLearningWorkout`)
-- Any background behavior expectations for long iOS capture sessions
+- Background mode expectations for long iOS capture sessions
+- Bundled `.mlmodelc` classifier resources matching `modelResourceNameByModeID`
+
+All three targets ship a `PrivacyInfo.xcprivacy`; the `Motion` manifest declares the system-boot-time API (reason `35F9.1`, timestamp calibration).
 
 ## Repository Layout
 
 ```text
 swift-motion-learning/
   Package.swift
+  README.md
+  AGENTS.md        # contributor / agent guide
+  CLAUDE.md        # Claude Code project guide
   Sources/
     Motion/
     MotionLearning/
@@ -150,7 +182,12 @@ swift-motion-learning/
 
 ```bash
 swift build
+swift test
 ```
+
+CI (`.github/workflows/ci.yml`) runs both on every push/PR.
+
+> Persistence uses SwiftData with no legacy migration path. Schema changes are a clean reset.
 
 ## License
 
